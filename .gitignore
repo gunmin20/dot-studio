@@ -1,0 +1,14 @@
+# Machine-specific MCP configuration
+mcp-config.json
+
+# Local project state and generation requests
+project.json
+project.lock
+*.tmp
+request-*.json
+
+# Developer scratch and OS files
+.vs/
+node_modules/
+Thumbs.db
+Desktop.ini
