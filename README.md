@@ -1,51 +1,56 @@
 # Dot Studio
 
-고정 픽셀 격자를 사용하는 Windows 도트 디자인 편집기입니다. 직접 편집하거나 MCP를 통해 AI가 픽셀을 조작할 수 있고, Ollama 로컬 모델로 자연어 생성도 요청할 수 있습니다.
-
-![예제 우주선](example-spaceship.png)
+Windows용 고정 격자 도트 편집기입니다. 로컬 이미지 모델이 그림을 생성하고, 선택한 픽셀 규격으로 변환한 결과를 미리 본 뒤 새 레이어로 적용합니다.
 
 ## 실행
 
-저장소를 내려받은 뒤 `DotStudio.exe`를 실행하세요. `bridge.mjs`는 실행 파일과 같은 폴더에 두세요.
+`DotStudio.exe`를 실행하세요. 이 컴퓨터에는 이미지 엔진이 프로그램의 `runtime/` 폴더에 설치되어 있습니다.
 
-- 직접 편집: Windows 및 .NET Framework 4.x
-- MCP / 로컬 AI: Node.js 22 이상
-- 앱 내부 자연어 생성: 별도로 실행 중인 Ollama와 설치된 로컬 모델
+다른 컴퓨터에서 로컬 이미지 생성을 준비하려면 Windows PowerShell에서 다음을 실행합니다.
 
-## 기능
+```powershell
+./setup-image-engine.ps1
+```
 
-- 16·32·64·128·256 프리셋 및 가로/세로 8~256 사용자 지정 격자
-- 펜, 지우개, 채우기, 스포이트, 제한 팔레트, 최대 16개 레이어
-- 자동 저장, 실행 취소/다시 실행, 프로젝트 JSON 저장과 열기
-- 기존 이미지의 격자/팔레트 변환
-- 투명 배경 PNG와 정수 배율 출력
-- MCP의 픽셀·선·사각형·채우기 명령 및 로컬 Ollama 생성
-- 좌표·색상 검증, 변경 전체 적용/거부, revision을 통한 동시 수정 충돌 방지
+최초 설치는 Python, CUDA 지원 PyTorch, DreamShaper 8 모델을 내려받습니다. 여러 GB의 다운로드와 약 15GB 이상의 여유 공간이 필요합니다. 설치 후 이미지 생성은 로컬 GPU에서 실행됩니다. 런타임과 모델은 Git 및 배포 ZIP에 포함하지 않습니다.
 
-원본 픽셀은 투명 또는 팔레트의 한 색상입니다. 출력 배율 8은 한 픽셀을 정확히 8×8로 출력합니다. 그림의 묘사 밀도와 화풍까지 자동으로 통일하는 기능은 아닙니다.
+요구 환경: Windows, .NET Framework 4.x, NVIDIA CUDA GPU. 현재 구현은 RTX 5060 Laptop 8GB를 대상으로 준비했습니다. 한국어 요청 해석에는 실행 중인 Ollama와 `qwen2.5-coder:7b`가 필요합니다. 영어 요청은 Ollama 없이도 사용할 수 있습니다. MCP 연결은 Node.js 22 이상이 필요합니다.
 
-## AI 연결
+## 그림 생성
 
-MCP 클라이언트에 등록할 설정은 앱의 **MCP 연결 설정 복사**로 얻을 수 있습니다. 로컬 경로를 포함하므로 생성된 `mcp-config.json`은 Git 추적에서 제외합니다. 사용 중인 클라이언트의 기존 서버 설정에 `dotstudio` 항목을 추가하세요.
+1. **설정 · MCP**에서 캔버스 규격을 정합니다. 디테일이 필요하면 64×64 또는 128×128을 사용하세요.
+2. **AI** 탭에 대상과 색상, 시점 등을 입력합니다.
+3. 스프라이트는 **단색 배경 제거**를 켭니다. 배경 그림은 끕니다.
+4. **그림 후보 2개 만들기**를 누릅니다. 생성 중 취소할 수 있습니다.
+5. 미리보기에서 원본과 도트 변환 결과를 비교하고 후보를 선택합니다.
+6. **새 레이어로 적용**을 누릅니다. 취소하면 기존 그림을 변경하지 않습니다.
 
-제공 도구: `get_project`, `create_project`, `apply_operations`, `add_layer`, `add_palette_color`.
+원본은 512×512로 생성하고, 선택한 격자로 변환한 뒤 최대 24색을 추출합니다. 도트의 투명도는 0 또는 255이며 출력 확대에는 정수 배율만 사용합니다. 새 색상은 기존 팔레트에 추가합니다. 생성 중 프로젝트가 변경되면 덮어쓰지 않고 적용을 거부합니다.
 
-Ollama는 `http://127.0.0.1:11434`에 연결합니다. 설치된 로컬 모델 이름을 앱에 입력한 뒤 생성 요청을 보냅니다. 모델은 포함되지 않으며 자동 다운로드하지 않습니다. 유료 생성 API를 호출하지 않지만, 외부 MCP 클라이언트의 구독/이용 조건은 별개입니다.
+현재 생성은 텍스트에서 새 그림을 만드는 기능입니다. 기존 그림을 참조해 수정하는 이미지 편집 모델은 아직 연결하지 않았습니다. 단색 배경 제거는 가장자리와 연결된 흰색 또는 검은색 단색 영역을 제거하는 방식으로, 흰색 물체나 복잡한 배경에서는 수작업 보정이 필요할 수 있습니다.
 
-## 소스 빌드
+## 편집 및 MCP
 
-Windows PowerShell에서 실행합니다.
+펜·지우개·채우기·스포이트, 팔레트, 최대 16개 레이어, 되돌리기/다시 실행, JSON 저장, PNG 내보내기를 지원합니다. 팔레트는 오른쪽 위에, 파일 버튼은 상단에 고정됩니다.
+
+**설정 · MCP → MCP 연결 설정 복사**로 로컬 stdio MCP 설정을 얻습니다. 제공 도구는 `get_project`, `create_project`, `apply_operations`, `add_layer`, `add_palette_color`입니다. MCP는 기존 픽셀을 직접 수정하는 데 사용할 수 있습니다.
+
+`bridge.mjs`, `local-generation.mjs`, `image-engine.py`는 실행 파일과 같은 폴더에 두세요. 이전 언어 모델 기반 도형 생성 코드는 호환성을 위해 브리지 CLI에 남아 있지만 앱의 기본 그림 생성에는 사용하지 않습니다.
+
+## 빌드와 테스트
 
 ```powershell
 ./build.ps1
+./runtime/python/python.exe image-engine.test.py
+node --test local-generation.test.mjs
 ```
 
-Windows .NET Framework의 C# 컴파일러를 사용합니다. Node.js 브리지는 외부 npm 패키지가 필요하지 않습니다.
+`DotStudio.cs`는 편집기, `GenerationPreview.cs`는 후보 비교 화면, `image-engine.py`는 로컬 이미지 생성과 도트 변환입니다. 자동 저장은 사용자 LocalAppData의 `DotStudio/project.json`에 저장되며, `DOTSTUDIO_HOME`으로 별도 경로를 지정할 수 있습니다.
 
-## 검증 및 제한
+## 모델
 
-Windows 실행, 실제 픽셀 편집·자동 저장·실행 취소, MCP 초기화와 도구 호출, 좌표/팔레트/충돌 검사, 선/사각형/채우기 동작을 검증했습니다. 8배 출력의 65,536개 픽셀이 원본에 대응하는 색상과 일치함을 검사했습니다.
+DreamShaper 8은 Stable Diffusion 1.5 기반 모델입니다. 모델 사용에는 해당 모델의 CreativeML Open RAIL-M 조건이 적용됩니다. 모델 가중치는 이 저장소에 재배포하지 않습니다.
 
-실제 Ollama 모델 생성 품질과 외부 AI 클라이언트 등록은 검증하지 않았습니다. 언어 모델이 픽셀/도형 명령을 만드는 방식이며 별도 이미지 생성 모델은 포함하지 않습니다.
-
-자세한 사용법과 데이터 복구 방법은 [사용설명서](사용설명서.txt)를 참고하세요.
+- [DreamShaper 8 모델 및 사용 조건](https://huggingface.co/Lykon/dreamshaper-8)
+- [PyTorch](https://pytorch.org/)
+- [Diffusers](https://huggingface.co/docs/diffusers/)

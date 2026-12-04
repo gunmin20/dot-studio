@@ -1,0 +1,50 @@
+import importlib.util
+from pathlib import Path
+import unittest
+from PIL import Image, ImageDraw
+
+spec = importlib.util.spec_from_file_location('image_engine', Path(__file__).with_name('image-engine.py'))
+engine = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(engine)
+
+class PixelConversionTests(unittest.TestCase):
+    def test_edge_background_removed_but_enclosed_highlight_preserved(self):
+        image = Image.new('RGB', (32, 32), 'white')
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((8, 8, 23, 23), fill='purple')
+        draw.rectangle((12, 12, 15, 15), fill='white')
+        mask = engine.background_mask(image)
+        self.assertTrue(mask[0, 0])
+        self.assertFalse(mask[13, 13])
+
+    def test_exact_grid_palette_and_binary_alpha(self):
+        image = Image.new('RGB', (64, 64), 'white')
+        ImageDraw.Draw(image).ellipse((12, 10, 48, 52), fill=(105, 55, 220))
+        native, palette, pixels = engine.pixelize(image, 16, 32, 8, True)
+        self.assertEqual(native.size, (16, 32))
+        self.assertEqual(len(pixels), 512)
+        self.assertLessEqual(len(palette), 8)
+        self.assertTrue(all(p is None or p in palette for p in pixels))
+        self.assertTrue(set(native.getchannel('A').getdata()).issubset({0, 255}))
+        self.assertIn(None, pixels)
+
+    def test_background_can_be_kept(self):
+        image = Image.new('RGB', (32, 32), 'white')
+        _, _, pixels = engine.pixelize(image, 8, 8, 8, False)
+        self.assertNotIn(None, pixels)
+
+    def test_dark_matte_removed_without_erasing_enclosed_dark_details(self):
+        image = Image.new('RGB', (32, 32), 'black')
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((6, 6, 25, 25), fill='purple')
+        draw.rectangle((12, 12, 15, 15), fill='black')
+        mask = engine.background_mask(image)
+        self.assertTrue(mask[0, 0])
+        self.assertFalse(mask[13, 13])
+
+    def test_empty_background_is_not_silently_applied(self):
+        with self.assertRaises(ValueError):
+            engine.pixelize(Image.new('RGB', (32, 32), 'white'), 16, 16, 8, True)
+
+if __name__ == '__main__':
+    unittest.main()

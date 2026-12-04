@@ -10,5 +10,7 @@ request-*.json
 # Developer scratch and OS files
 .vs/
 node_modules/
+runtime/
+__pycache__/
 Thumbs.db
 Desktop.ini

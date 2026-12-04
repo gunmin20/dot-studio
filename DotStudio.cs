@@ -34,7 +34,13 @@ public class Studio:Form {
  var tabs=new TabControl {Dock=DockStyle.Fill,Margin=new Padding(0),Padding=new Point(18,7)};sidebar.Controls.Add(tabs,0,1);
  var edit=TabPanel(tabs,"편집");var aiPanel=TabPanel(tabs,"AI");var settings=TabPanel(tabs,"설정 · MCP");
  AddLabel(edit,"레이어",true);layers=new ListBox {Width=258,Height=85,BackColor=bg,ForeColor=fg,BorderStyle=BorderStyle.FixedSingle};layers.SelectedIndexChanged+=(s,e)=>{if(!binding&&layers.SelectedIndex>=0){layerIndex=layers.SelectedIndex;binding=true;visible.Checked=doc.layers[layerIndex].visible;binding=false;}};edit.Controls.Add(layers);var lr=Row();lr.Controls.Add(Btn("+ 레이어",AddLayer,112));visible=new CheckBox {Text="표시",Checked=true,AutoSize=true,Margin=new Padding(12,9,0,0)};visible.CheckedChanged+=(s,e)=>{if(!binding)Mutate(()=>doc.layers[layerIndex].visible=visible.Checked);};lr.Controls.Add(visible);edit.Controls.Add(lr);
- AddLabel(aiPanel,"로컬 AI · Ollama",true);model=new TextBox {Width=258,Text="",BackColor=bg,ForeColor=fg};aiPanel.Controls.Add(model);AddLabel(aiPanel,"설치한 로컬 모델 이름을 입력하세요",false);prompt=new TextBox {Width=258,Height=76,Multiline=true,BackColor=bg,ForeColor=fg,Text="보라색 외곽선의 작은 우주선을 그려줘"};aiPanel.Controls.Add(prompt);generate=Btn("현재 레이어에 AI로 그리기",()=>Generate(),258);aiPanel.Controls.Add(generate);AddLabel(aiPanel,"유료 API 없음 · Ollama 별도 설치 필요",false);
+ AddLabel(aiPanel,"로컬 이미지 생성",true);AddLabel(aiPanel,"그림 생성 → 고정 격자 변환 → 미리보기",false);
+ prompt=new TextBox {Width=258,Height=84,Multiline=true,BackColor=bg,ForeColor=fg,Text="보라색 우주선, 민트색 창문, 노란색 엔진 불꽃"};aiPanel.Controls.Add(prompt);
+ transparentBackground=new CheckBox {Text="단색 배경 제거 · 스프라이트",Checked=true,AutoSize=true,Margin=new Padding(2,7,0,7)};aiPanel.Controls.Add(transparentBackground);
+ generate=Btn("그림 후보 2개 만들기",()=>Generate(),258);aiPanel.Controls.Add(generate);cancelGeneration=Btn("생성 취소",CancelGeneration,258);cancelGeneration.Enabled=false;aiPanel.Controls.Add(cancelGeneration);
+ AddLabel(aiPanel,"결과를 확인한 후 새 레이어로 적용합니다.",false);
+ AddLabel(settings,"한국어 해석 모델 · Ollama",true);model=new TextBox {Width=258,Text="qwen2.5-coder:7b",BackColor=bg,ForeColor=fg};settings.Controls.Add(model);
+
  settings.Controls.Add(Btn("MCP 연결 설정 복사",CopyMcp,258));
  AddLabel(settings,"프로젝트 규격",true);sizeBox=Combo(new string[]{"16 × 16","32 × 32","64 × 64","128 × 128","256 × 256","직접 지정"},258);sizeBox.SelectedIndex=1;settings.Controls.Add(sizeBox);var dims=Row();widthBox=Num(8,256,32,100);heightBox=Num(8,256,32,100);dims.Controls.Add(widthBox);dims.Controls.Add(new Label {Text="×",AutoSize=true,Margin=new Padding(5,7,5,0)});dims.Controls.Add(heightBox);settings.Controls.Add(dims);sizeBox.SelectedIndexChanged+=(s,e)=>{if(sizeBox.SelectedIndex<5){int n=new int[]{16,32,64,128,256}[sizeBox.SelectedIndex];widthBox.Value=n;heightBox.Value=n;}};settings.Controls.Add(Btn("선택 규격으로 새로 만들기",NewProject,258));meta=AddLabel(settings,"",false);
  status=new Label {Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};root.Controls.Add(status,0,2);root.SetColumnSpan(status,2);
@@ -68,7 +74,44 @@ public class Studio:Form {
  Bitmap Render(int scale){var b=new Bitmap(doc.width*scale,doc.height*scale,PixelFormat.Format32bppArgb);using(var g=Graphics.FromImage(b)){g.Clear(Color.Transparent);foreach(var l in doc.layers)if(l.visible)for(int y=0;y<doc.height;y++)for(int x=0;x<doc.width;x++){string c=l.pixels[y*doc.width+x];if(c!=null)using(var brush=new SolidBrush(ColorTranslator.FromHtml(c)))g.FillRectangle(brush,x*scale,y*scale,scale,scale);}}return b;}
  void ExportPng(){Poll();using(var d=new SaveFileDialog {Filter="PNG 이미지|*.png",FileName="artwork-"+scaleBox.Value+"x.png"})if(d.ShowDialog()==DialogResult.OK){using(var b=Render((int)scaleBox.Value))b.Save(d.FileName,ImageFormat.Png);Say("PNG 저장 완료 · 정수 배율 / 투명 배경");}}
  void ImportImage(){using(var d=new OpenFileDialog {Filter="이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif"})if(d.ShowDialog()==DialogResult.OK){if(doc.layers.Count>=16)throw new Exception("레이어 한도에 도달했습니다.");using(var source=new Bitmap(d.FileName)){Mutate(()=>{var px=new string[doc.width*doc.height];double fit=Math.Min((double)doc.width/source.Width,(double)doc.height/source.Height);int w=Math.Max(1,(int)Math.Round(source.Width*fit)),h=Math.Max(1,(int)Math.Round(source.Height*fit)),ox=(doc.width-w)/2,oy=(doc.height-h)/2;var colors=doc.palette.Select(c=>ColorTranslator.FromHtml(c)).ToArray();for(int y=0;y<h;y++)for(int x=0;x<w;x++){var c=source.GetPixel(Math.Min(source.Width-1,(int)((x+0.5)/fit)),Math.Min(source.Height-1,(int)((y+0.5)/fit)));if(c.A<128)continue;int best=0,dist=int.MaxValue;for(int i=0;i<colors.Length;i++){int r=c.R-colors[i].R,g=c.G-colors[i].G,b=c.B-colors[i].B,z=r*r+g*g+b*b;if(z<dist){best=i;dist=z;}}px[(y+oy)*doc.width+x+ox]=doc.palette[best];}doc.layers.Add(new Layer {name=Path.GetFileNameWithoutExtension(d.FileName),visible=true,pixels=px});layerIndex=doc.layers.Count-1;});}Say("이미지를 현재 격자와 팔레트로 변환했습니다. 비율 유지 / 새 레이어");}}
- Process aiProcess; async void Generate(){if(busy)return;Poll();if(String.IsNullOrWhiteSpace(model.Text)){MessageBox.Show("Ollama에 설치한 로컬 모델 이름을 입력하세요. 모델은 자동 다운로드하지 않습니다.");return;}if(!doc.layers[layerIndex].visible){MessageBox.Show("현재 레이어의 표시를 켜주세요.");return;}if(String.IsNullOrWhiteSpace(prompt.Text))return;busy=true;generate.Enabled=false;generate.Text="생성 중… (최대 5분)";string request=Path.Combine(home,"request-"+Guid.NewGuid().ToString()+".json");try{File.WriteAllText(request,json.Serialize(new {model=model.Text,prompt=prompt.Text,revision=doc.revision,layer=layerIndex}),new UTF8Encoding(false));string bridge=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"bridge.mjs");var start=new ProcessStartInfo("node","\""+bridge+"\" generate \""+request+"\"") {UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};aiProcess=Process.Start(start);var stdout=aiProcess.StandardOutput.ReadToEndAsync();var stderr=aiProcess.StandardError.ReadToEndAsync();await Task.Run(()=>aiProcess.WaitForExit());string result=await stdout,error=await stderr;if(aiProcess.ExitCode!=0)throw new Exception("로컬 AI 생성 실패: "+error+"\nOllama 실행 및 모델 설치 상태를 확인하세요.");Poll();Say("AI 생성 완료 · "+result+" · 되돌리기 가능");}catch(Exception e){if(!IsDisposed)Error(e);}finally{if(File.Exists(request))File.Delete(request);busy=false;if(!IsDisposed){generate.Enabled=true;generate.Text="현재 레이어에 AI로 그리기";}}}
+ Process aiProcess; bool cancelRequested; Button cancelGeneration; CheckBox transparentBackground;
+ void CancelGeneration(){cancelRequested=true;if(aiProcess!=null&&!aiProcess.HasExited)aiProcess.Kill();Say("생성을 취소했습니다. 기존 그림은 보존됩니다.");}
+ async void Generate(){
+  if(busy)return;Poll();if(String.IsNullOrWhiteSpace(prompt.Text))return;
+  string baseDir=AppDomain.CurrentDomain.BaseDirectory;
+  string python=Path.Combine(baseDir,"runtime","python","python.exe");
+  if(!File.Exists(python)||!File.Exists(Path.Combine(baseDir,"runtime","image-ready.txt"))){MessageBox.Show("이미지 엔진 설치가 필요합니다. 프로그램 폴더의 setup-image-engine.ps1을 실행하세요.","이미지 엔진 준비");return;}
+  if(doc.layers.Count>=16){MessageBox.Show("새 결과를 넣을 레이어 공간이 필요합니다. 최대 16개 레이어입니다.");return;}
+  busy=true;cancelRequested=false;generate.Enabled=false;cancelGeneration.Enabled=true;generate.Text="그림 생성 중…";
+  string request=Path.Combine(home,"request-"+Guid.NewGuid().ToString()+".json");
+  try{
+   File.WriteAllText(request,json.Serialize(new {model=model.Text,prompt=prompt.Text,revision=doc.revision,width=doc.width,height=doc.height,colors=24,transparent=transparentBackground.Checked,seed=new Random().Next(1,100000000)}),new UTF8Encoding(false));
+   string engine=Path.Combine(baseDir,"image-engine.py");
+   var start=new ProcessStartInfo(python,"\""+engine+"\" \""+request+"\"") {UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
+   aiProcess=new Process {StartInfo=start};
+   aiProcess.OutputDataReceived+=(s,e)=>{if(e.Data!=null&&!IsDisposed&&IsHandleCreated)try{BeginInvoke(new Action(()=>{if(!IsDisposed)Say(e.Data);}));}catch(InvalidOperationException){}};
+   aiProcess.Start();aiProcess.BeginOutputReadLine();var stderr=aiProcess.StandardError.ReadToEndAsync();await Task.Run(()=>aiProcess.WaitForExit());string error=await stderr;
+   if(cancelRequested)return;
+   if(aiProcess.ExitCode!=0)throw new Exception("이미지 생성 실패: "+error);
+   var result=json.Deserialize<GeneratedImages>(File.ReadAllText(request+".result.json",Encoding.UTF8));
+   if(result==null||result.candidates==null||result.candidates.Count==0)throw new Exception("생성 결과가 없습니다.");
+   using(var preview=new GenerationPreview(result)){
+    if(preview.ShowDialog(this)!=DialogResult.OK){Say("생성 결과를 적용하지 않았습니다. 기존 그림은 보존됩니다.");return;}
+    var candidate=preview.Selected;
+    Mutate(()=>{
+     if(doc.revision!=result.revision||doc.width!=result.width||doc.height!=result.height)throw new Exception("생성 중 프로젝트가 변경되어 결과를 적용하지 않았습니다. 현재 캔버스에서 다시 생성하세요.");
+     if(doc.layers.Count>=16)throw new Exception("레이어 한도에 도달했습니다.");
+     if(candidate.pixels==null||candidate.pixels.Length!=doc.width*doc.height)throw new Exception("생성된 격자가 올바르지 않습니다.");
+     var merged=doc.palette.Union(candidate.palette,StringComparer.OrdinalIgnoreCase).ToList();
+     if(merged.Count>256)throw new Exception("결과를 적용하면 팔레트가 256색을 초과합니다. 새 프로젝트에서 생성하세요.");
+     doc.palette=merged;doc.layers.Add(new Layer {name="AI 그림 "+candidate.seed,visible=true,pixels=candidate.pixels});layerIndex=doc.layers.Count-1;
+     Decode(Encode());
+    });Say("이미지 생성 결과를 새 레이어에 적용했습니다 · 되돌리기 가능");
+   }
+  }catch(Exception e){if(!IsDisposed&&!cancelRequested)Error(e);}
+  finally{if(File.Exists(request))File.Delete(request);if(File.Exists(request+".result.json"))File.Delete(request+".result.json");busy=false;if(!IsDisposed){generate.Enabled=true;generate.Text="그림 후보 2개 만들기";cancelGeneration.Enabled=false;}}
+ }
+
  void CopyMcp(){string bridge=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"bridge.mjs");var config=new Dictionary<string,object>();config["dotstudio"]=new {command="node",args=new string[]{bridge},env=new Dictionary<string,string>{{"DOTSTUDIO_HOME",home}}};Clipboard.SetText(json.Serialize(new {mcpServers=config}));Say("MCP JSON 설정을 복사했습니다 · 사용 중인 MCP 클라이언트에 추가하세요");}
  void Say(string text){status.Text=text;} void Error(Exception e){Say("오류: "+e.Message);MessageBox.Show(e.Message,"Dot Studio",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
  [STAThread] public static void Main(){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);try{Application.Run(new Studio());}catch(Exception e){MessageBox.Show(e.Message,"Dot Studio 시작 오류");}}
