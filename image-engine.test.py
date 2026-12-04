@@ -42,6 +42,15 @@ class PixelConversionTests(unittest.TestCase):
         self.assertEqual(high.getpixel((0, 0))[3], 0)
         self.assertEqual(high.getpixel((4, 4))[3], 255)
 
+    def test_nearest_keeps_source_colors_while_box_averages(self):
+        image = Image.new('RGB', (16, 16), 'red')
+        for x in range(1, 16, 2):
+            ImageDraw.Draw(image).line((x, 0, x, 15), fill='blue')
+        nearest, _, _ = engine.pixelize(image, 8, 8, 8, False, sampling='nearest')
+        average, _, _ = engine.pixelize(image, 8, 8, 8, False, sampling='box')
+        self.assertEqual(nearest.getpixel((0, 0)), (0, 0, 255, 255))
+        self.assertEqual(average.getpixel((0, 0)), (128, 0, 128, 255))
+
     def test_background_can_be_kept(self):
         image = Image.new('RGB', (32, 32), 'white')
         _, _, pixels = engine.pixelize(image, 8, 8, 8, False)

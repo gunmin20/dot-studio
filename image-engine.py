@@ -80,11 +80,13 @@ def background_mask(image):
     return removed
 
 
-def pixelize(image, width, height, color_count=24, transparent=True, alpha_threshold=128):
+def pixelize(image, width, height, color_count=24, transparent=True, alpha_threshold=128, sampling="box"):
     import numpy as np
     from PIL import Image
     if not (2 <= color_count <= 256 and 1 <= alpha_threshold <= 255):
         raise ValueError('색상 수는 2~256, 투명도 기준은 1~255입니다.')
+    if sampling not in ('box', 'nearest'):
+        raise ValueError('지원하지 않는 격자 변환 방식입니다.')
     image = image.convert('RGBA')
     if transparent:
         pixels = np.array(image)
@@ -93,7 +95,7 @@ def pixelize(image, width, height, color_count=24, transparent=True, alpha_thres
     # Premultiplied resizing avoids white fringes around the transparent silhouette.
     scale = min(width / image.width, height / image.height)
     fitted = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
-    resized = image.convert('RGBa').resize(fitted, Image.Resampling.BOX).convert('RGBA')
+    resized = image.convert('RGBa').resize(fitted, Image.Resampling.NEAREST if sampling == 'nearest' else Image.Resampling.BOX).convert('RGBA')
     small = Image.new('RGBA', (width, height))
     small.paste(resized, ((width - fitted[0]) // 2, (height - fitted[1]) // 2))
     rgba = np.asarray(small)
@@ -163,7 +165,7 @@ def run(request_path):
         original_path = out / ('original-%d.png' % index)
         original.save(original_path)
         pixel, palette, pixels = pixelize(original, width, height, int(request.get('colors', 24)), transparent,
-                                          int(request.get('alphaThreshold', 128)))
+                                          int(request.get('alphaThreshold', 128)), request.get('sampling', 'box'))
         preview_path = out / ('pixel-%d.png' % index)
         pixel.resize((width * 8, height * 8), Image.Resampling.NEAREST).save(preview_path)
         candidates.append({'original': str(original_path), 'preview': str(preview_path),

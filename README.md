@@ -54,3 +54,7 @@ DreamShaper 8은 Stable Diffusion 1.5 기반 모델입니다. 모델 사용에�
 - [DreamShaper 8 모델 및 사용 조건](https://huggingface.co/Lykon/dreamshaper-8)
 - [PyTorch](https://pytorch.org/)
 - [Diffusers](https://huggingface.co/docs/diffusers/)
+
+## 격자 변환 방식
+
+설정 · MCP의 격자 변환에서 **영역 평균**(일반 그림)과 **최근접**(기존 도트 그림)을 선택합니다. AI 생성과 이미지 가져오기에 적용되며, 최근접은 축소 시 원본 색을 섞지 않습니다. 가져오기는 현재 팔레트로 색상을 맞추므로 최종 색상은 바뀔 수 있습니다. 투명도 기준도 가져오기에 적용됩니다. 자동 격자 감지와 위치 정렬은 아직 지원하지 않습니다.
