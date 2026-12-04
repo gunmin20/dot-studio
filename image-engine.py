@@ -80,18 +80,24 @@ def background_mask(image):
     return removed
 
 
-def pixelize(image, width, height, color_count=24, transparent=True):
+def pixelize(image, width, height, color_count=24, transparent=True, alpha_threshold=128):
     import numpy as np
     from PIL import Image
+    if not (2 <= color_count <= 256 and 1 <= alpha_threshold <= 255):
+        raise ValueError('색상 수는 2~256, 투명도 기준은 1~255입니다.')
     image = image.convert('RGBA')
     if transparent:
         pixels = np.array(image)
         pixels[background_mask(image), 3] = 0
         image = Image.fromarray(pixels)
     # Premultiplied resizing avoids white fringes around the transparent silhouette.
-    small = image.convert('RGBa').resize((width, height), Image.Resampling.BOX).convert('RGBA')
+    scale = min(width / image.width, height / image.height)
+    fitted = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
+    resized = image.convert('RGBa').resize(fitted, Image.Resampling.BOX).convert('RGBA')
+    small = Image.new('RGBA', (width, height))
+    small.paste(resized, ((width - fitted[0]) // 2, (height - fitted[1]) // 2))
     rgba = np.asarray(small)
-    opaque = rgba[:, :, 3] >= 128
+    opaque = rgba[:, :, 3] >= alpha_threshold
     if not opaque.any():
         raise ValueError('그림이 모두 배경으로 인식되었습니다. 배경 제거를 끄고 다시 생성하세요.')
     # Derive colors only from visible pixels, without introducing dither speckles.
@@ -156,7 +162,8 @@ def run(request_path):
         original = generated.images[0]
         original_path = out / ('original-%d.png' % index)
         original.save(original_path)
-        pixel, palette, pixels = pixelize(original, width, height, int(request.get('colors', 24)), transparent)
+        pixel, palette, pixels = pixelize(original, width, height, int(request.get('colors', 24)), transparent,
+                                          int(request.get('alphaThreshold', 128)))
         preview_path = out / ('pixel-%d.png' % index)
         pixel.resize((width * 8, height * 8), Image.Resampling.NEAREST).save(preview_path)
         candidates.append({'original': str(original_path), 'preview': str(preview_path),

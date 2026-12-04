@@ -28,6 +28,20 @@ class PixelConversionTests(unittest.TestCase):
         self.assertTrue(set(native.getchannel('A').getdata()).issubset({0, 255}))
         self.assertIn(None, pixels)
 
+    def test_non_square_grid_preserves_shape_and_centers_it(self):
+        image = Image.new('RGBA', (32, 32), 'purple')
+        native, _, _ = engine.pixelize(image, 16, 32, 8, False)
+        self.assertEqual(native.getbbox(), (0, 8, 16, 24))
+
+    def test_alpha_threshold_is_selectable(self):
+        image = Image.new('RGBA', (8, 8), (120, 40, 200, 100))
+        image.putpixel((4, 4), (120, 40, 200, 255))
+        low, _, _ = engine.pixelize(image, 8, 8, 8, False, 64)
+        high, _, _ = engine.pixelize(image, 8, 8, 8, False, 128)
+        self.assertEqual(low.getpixel((0, 0))[3], 255)
+        self.assertEqual(high.getpixel((0, 0))[3], 0)
+        self.assertEqual(high.getpixel((4, 4))[3], 255)
+
     def test_background_can_be_kept(self):
         image = Image.new('RGB', (32, 32), 'white')
         _, _, pixels = engine.pixelize(image, 8, 8, 8, False)

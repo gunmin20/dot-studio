@@ -41,6 +41,8 @@ public class Studio:Form {
  AddLabel(aiPanel,"결과를 확인한 후 새 레이어로 적용합니다.",false);
  AddLabel(settings,"한국어 해석 모델 · Ollama",true);model=new TextBox {Width=258,Text="qwen2.5-coder:7b",BackColor=bg,ForeColor=fg};settings.Controls.Add(model);
 
+ AddLabel(settings,"AI 보정 · 최대 색상 수 (2~256)",false);colorCount=Num(2,256,24,258);settings.Controls.Add(colorCount);
+ AddLabel(settings,"투명도 기준 · 높을수록 더 제거",false);alphaThreshold=Num(1,255,128,258);settings.Controls.Add(alphaThreshold);
  settings.Controls.Add(Btn("MCP 연결 설정 복사",CopyMcp,258));
  AddLabel(settings,"프로젝트 규격",true);sizeBox=Combo(new string[]{"16 × 16","32 × 32","64 × 64","128 × 128","256 × 256","직접 지정"},258);sizeBox.SelectedIndex=1;settings.Controls.Add(sizeBox);var dims=Row();widthBox=Num(8,256,32,100);heightBox=Num(8,256,32,100);dims.Controls.Add(widthBox);dims.Controls.Add(new Label {Text="×",AutoSize=true,Margin=new Padding(5,7,5,0)});dims.Controls.Add(heightBox);settings.Controls.Add(dims);sizeBox.SelectedIndexChanged+=(s,e)=>{if(sizeBox.SelectedIndex<5){int n=new int[]{16,32,64,128,256}[sizeBox.SelectedIndex];widthBox.Value=n;heightBox.Value=n;}};settings.Controls.Add(Btn("선택 규격으로 새로 만들기",NewProject,258));meta=AddLabel(settings,"",false);
  status=new Label {Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};root.Controls.Add(status,0,2);root.SetColumnSpan(status,2);
@@ -74,6 +76,7 @@ public class Studio:Form {
  Bitmap Render(int scale){var b=new Bitmap(doc.width*scale,doc.height*scale,PixelFormat.Format32bppArgb);using(var g=Graphics.FromImage(b)){g.Clear(Color.Transparent);foreach(var l in doc.layers)if(l.visible)for(int y=0;y<doc.height;y++)for(int x=0;x<doc.width;x++){string c=l.pixels[y*doc.width+x];if(c!=null)using(var brush=new SolidBrush(ColorTranslator.FromHtml(c)))g.FillRectangle(brush,x*scale,y*scale,scale,scale);}}return b;}
  void ExportPng(){Poll();using(var d=new SaveFileDialog {Filter="PNG 이미지|*.png",FileName="artwork-"+scaleBox.Value+"x.png"})if(d.ShowDialog()==DialogResult.OK){using(var b=Render((int)scaleBox.Value))b.Save(d.FileName,ImageFormat.Png);Say("PNG 저장 완료 · 정수 배율 / 투명 배경");}}
  void ImportImage(){using(var d=new OpenFileDialog {Filter="이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif"})if(d.ShowDialog()==DialogResult.OK){if(doc.layers.Count>=16)throw new Exception("레이어 한도에 도달했습니다.");using(var source=new Bitmap(d.FileName)){Mutate(()=>{var px=new string[doc.width*doc.height];double fit=Math.Min((double)doc.width/source.Width,(double)doc.height/source.Height);int w=Math.Max(1,(int)Math.Round(source.Width*fit)),h=Math.Max(1,(int)Math.Round(source.Height*fit)),ox=(doc.width-w)/2,oy=(doc.height-h)/2;var colors=doc.palette.Select(c=>ColorTranslator.FromHtml(c)).ToArray();for(int y=0;y<h;y++)for(int x=0;x<w;x++){var c=source.GetPixel(Math.Min(source.Width-1,(int)((x+0.5)/fit)),Math.Min(source.Height-1,(int)((y+0.5)/fit)));if(c.A<128)continue;int best=0,dist=int.MaxValue;for(int i=0;i<colors.Length;i++){int r=c.R-colors[i].R,g=c.G-colors[i].G,b=c.B-colors[i].B,z=r*r+g*g+b*b;if(z<dist){best=i;dist=z;}}px[(y+oy)*doc.width+x+ox]=doc.palette[best];}doc.layers.Add(new Layer {name=Path.GetFileNameWithoutExtension(d.FileName),visible=true,pixels=px});layerIndex=doc.layers.Count-1;});}Say("이미지를 현재 격자와 팔레트로 변환했습니다. 비율 유지 / 새 레이어");}}
+ NumericUpDown colorCount, alphaThreshold;
  Process aiProcess; bool cancelRequested; Button cancelGeneration; CheckBox transparentBackground;
  void CancelGeneration(){cancelRequested=true;if(aiProcess!=null&&!aiProcess.HasExited)aiProcess.Kill();Say("생성을 취소했습니다. 기존 그림은 보존됩니다.");}
  async void Generate(){
@@ -85,7 +88,7 @@ public class Studio:Form {
   busy=true;cancelRequested=false;generate.Enabled=false;cancelGeneration.Enabled=true;generate.Text="그림 생성 중…";
   string request=Path.Combine(home,"request-"+Guid.NewGuid().ToString()+".json");
   try{
-   File.WriteAllText(request,json.Serialize(new {model=model.Text,prompt=prompt.Text,revision=doc.revision,width=doc.width,height=doc.height,colors=24,transparent=transparentBackground.Checked,seed=new Random().Next(1,100000000)}),new UTF8Encoding(false));
+   File.WriteAllText(request,json.Serialize(new {model=model.Text,prompt=prompt.Text,revision=doc.revision,width=doc.width,height=doc.height,colors=(int)colorCount.Value,alphaThreshold=(int)alphaThreshold.Value,transparent=transparentBackground.Checked,seed=new Random().Next(1,100000000)}),new UTF8Encoding(false));
    string engine=Path.Combine(baseDir,"image-engine.py");
    var start=new ProcessStartInfo(python,"\""+engine+"\" \""+request+"\"") {UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
    aiProcess=new Process {StartInfo=start};
