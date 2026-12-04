@@ -51,6 +51,24 @@ class PixelConversionTests(unittest.TestCase):
         self.assertEqual(nearest.getpixel((0, 0)), (0, 0, 255, 255))
         self.assertEqual(average.getpixel((0, 0)), (128, 0, 128, 255))
 
+    def test_isolated_cleanup_is_optional_and_keeps_diagonal_details(self):
+        image = Image.new('RGBA', (8, 8))
+        for xy in [(0, 0), (3, 3), (4, 4), (7, 7)]:
+            image.putpixel(xy, (120, 40, 200, 255))
+        original, _, _ = engine.pixelize(image, 8, 8, transparent=False)
+        cleaned, _, _ = engine.pixelize(image, 8, 8, transparent=False, remove_isolated=True)
+        self.assertEqual(original.getpixel((0, 0))[3], 255)
+        self.assertEqual(cleaned.getpixel((0, 0))[3], 0)
+        self.assertEqual(cleaned.getpixel((7, 7))[3], 0)
+        self.assertEqual(cleaned.getpixel((3, 3))[3], 255)
+        self.assertEqual(cleaned.getpixel((4, 4))[3], 255)
+
+    def test_cleanup_does_not_silently_return_an_empty_image(self):
+        image = Image.new('RGBA', (8, 8))
+        image.putpixel((3, 3), (120, 40, 200, 255))
+        with self.assertRaises(ValueError):
+            engine.pixelize(image, 8, 8, transparent=False, remove_isolated=True)
+
     def test_background_can_be_kept(self):
         image = Image.new('RGB', (32, 32), 'white')
         _, _, pixels = engine.pixelize(image, 8, 8, 8, False)

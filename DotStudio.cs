@@ -44,6 +44,7 @@ public class Studio:Form {
  AddLabel(settings,"격자 변환 · AI 생성 / 이미지 가져오기",false);samplingMode=Combo(new string[]{"영역 평균 · 일반 그림","최근접 · 기존 도트 그림"},258);settings.Controls.Add(samplingMode);
  AddLabel(settings,"AI 보정 · 최대 색상 수 (2~256)",false);colorCount=Num(2,256,24,258);settings.Controls.Add(colorCount);
  AddLabel(settings,"투명도 기준 · 높을수록 더 제거",false);alphaThreshold=Num(1,255,128,258);settings.Controls.Add(alphaThreshold);
+ removeIsolated=new CheckBox {Text="AI 보정 · 고립된 1픽셀 제거",Checked=false,AutoSize=true};settings.Controls.Add(removeIsolated);
  settings.Controls.Add(Btn("MCP 연결 설정 복사",CopyMcp,258));
  AddLabel(settings,"프로젝트 규격",true);sizeBox=Combo(new string[]{"16 × 16","32 × 32","64 × 64","128 × 128","256 × 256","직접 지정"},258);sizeBox.SelectedIndex=1;settings.Controls.Add(sizeBox);var dims=Row();widthBox=Num(8,256,32,100);heightBox=Num(8,256,32,100);dims.Controls.Add(widthBox);dims.Controls.Add(new Label {Text="×",AutoSize=true,Margin=new Padding(5,7,5,0)});dims.Controls.Add(heightBox);settings.Controls.Add(dims);sizeBox.SelectedIndexChanged+=(s,e)=>{if(sizeBox.SelectedIndex<5){int n=new int[]{16,32,64,128,256}[sizeBox.SelectedIndex];widthBox.Value=n;heightBox.Value=n;}};settings.Controls.Add(Btn("선택 규격으로 새로 만들기",NewProject,258));meta=AddLabel(settings,"",false);
  status=new Label {Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};root.Controls.Add(status,0,2);root.SetColumnSpan(status,2);
@@ -87,7 +88,7 @@ public class Studio:Form {
   return Color.FromArgb(Math.Min(255,(int)Math.Round(a/area)),Math.Min(255,(int)Math.Round(r/a)),Math.Min(255,(int)Math.Round(g/a)),Math.Min(255,(int)Math.Round(b/a)));
  }
  void ImportImage(){using(var d=new OpenFileDialog {Filter="이미지|*.png;*.jpg;*.jpeg;*.bmp;*.gif"})if(d.ShowDialog()==DialogResult.OK){if(doc.layers.Count>=16)throw new Exception("레이어 한도에 도달했습니다.");using(var source=new Bitmap(d.FileName)){Mutate(()=>{var px=new string[doc.width*doc.height];double fit=Math.Min((double)doc.width/source.Width,(double)doc.height/source.Height);int w=Math.Max(1,(int)Math.Round(source.Width*fit)),h=Math.Max(1,(int)Math.Round(source.Height*fit)),ox=(doc.width-w)/2,oy=(doc.height-h)/2;var colors=doc.palette.Select(c=>ColorTranslator.FromHtml(c)).ToArray();for(int y=0;y<h;y++)for(int x=0;x<w;x++){var c=SampleImage(source,x,y,w,h,samplingMode.SelectedIndex==1);if(c.A<(int)alphaThreshold.Value)continue;int best=0,dist=int.MaxValue;for(int i=0;i<colors.Length;i++){int r=c.R-colors[i].R,g=c.G-colors[i].G,b=c.B-colors[i].B,z=r*r+g*g+b*b;if(z<dist){best=i;dist=z;}}px[(y+oy)*doc.width+x+ox]=doc.palette[best];}doc.layers.Add(new Layer {name=Path.GetFileNameWithoutExtension(d.FileName),visible=true,pixels=px});layerIndex=doc.layers.Count-1;});}Say("이미지를 현재 격자와 팔레트로 변환했습니다. 비율 유지 / 새 레이어");}}
- ComboBox samplingMode; NumericUpDown colorCount, alphaThreshold;
+ CheckBox removeIsolated; ComboBox samplingMode; NumericUpDown colorCount, alphaThreshold;
  Process aiProcess; bool cancelRequested; Button cancelGeneration; CheckBox transparentBackground;
  void CancelGeneration(){cancelRequested=true;if(aiProcess!=null&&!aiProcess.HasExited)aiProcess.Kill();Say("생성을 취소했습니다. 기존 그림은 보존됩니다.");}
  async void Generate(){
@@ -99,7 +100,7 @@ public class Studio:Form {
   busy=true;cancelRequested=false;generate.Enabled=false;cancelGeneration.Enabled=true;generate.Text="그림 생성 중…";
   string request=Path.Combine(home,"request-"+Guid.NewGuid().ToString()+".json");
   try{
-   File.WriteAllText(request,json.Serialize(new {model=model.Text,prompt=prompt.Text,revision=doc.revision,width=doc.width,height=doc.height,sampling=samplingMode.SelectedIndex==1?"nearest":"box",colors=(int)colorCount.Value,alphaThreshold=(int)alphaThreshold.Value,transparent=transparentBackground.Checked,seed=new Random().Next(1,100000000)}),new UTF8Encoding(false));
+   File.WriteAllText(request,json.Serialize(new {model=model.Text,prompt=prompt.Text,revision=doc.revision,width=doc.width,height=doc.height,sampling=samplingMode.SelectedIndex==1?"nearest":"box",removeIsolated=removeIsolated.Checked,colors=(int)colorCount.Value,alphaThreshold=(int)alphaThreshold.Value,transparent=transparentBackground.Checked,seed=new Random().Next(1,100000000)}),new UTF8Encoding(false));
    string engine=Path.Combine(baseDir,"image-engine.py");
    var start=new ProcessStartInfo(python,"\""+engine+"\" \""+request+"\"") {UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
    aiProcess=new Process {StartInfo=start};

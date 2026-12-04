@@ -80,7 +80,20 @@ def background_mask(image):
     return removed
 
 
-def pixelize(image, width, height, color_count=24, transparent=True, alpha_threshold=128, sampling="box"):
+def remove_isolated_pixels(opaque):
+    """Remove only single pixels with no opaque 8-neighbor; use the original mask."""
+    import numpy as np
+    padded = np.pad(opaque, 1, constant_values=False)
+    neighbors = np.zeros_like(opaque)
+    height, width = opaque.shape
+    for dy in range(3):
+        for dx in range(3):
+            if dx != 1 or dy != 1:
+                neighbors |= padded[dy:dy + height, dx:dx + width]
+    return opaque & neighbors
+
+
+def pixelize(image, width, height, color_count=24, transparent=True, alpha_threshold=128, sampling="box", remove_isolated=False):
     import numpy as np
     from PIL import Image
     if not (2 <= color_count <= 256 and 1 <= alpha_threshold <= 255):
@@ -100,8 +113,10 @@ def pixelize(image, width, height, color_count=24, transparent=True, alpha_thres
     small.paste(resized, ((width - fitted[0]) // 2, (height - fitted[1]) // 2))
     rgba = np.asarray(small)
     opaque = rgba[:, :, 3] >= alpha_threshold
+    if remove_isolated:
+        opaque = remove_isolated_pixels(opaque)
     if not opaque.any():
-        raise ValueError('그림이 모두 배경으로 인식되었습니다. 배경 제거를 끄고 다시 생성하세요.')
+        raise ValueError('보정 후 남은 픽셀이 없습니다. 배경 제거·고립 픽셀 제거를 끄거나 투명도 기준을 낮추세요.')
     # Derive colors only from visible pixels, without introducing dither speckles.
     visible = Image.fromarray(rgba[:, :, :3][opaque].reshape(1, -1, 3))
     quantized = visible.quantize(colors=color_count, method=Image.Quantize.MEDIANCUT,
@@ -165,7 +180,8 @@ def run(request_path):
         original_path = out / ('original-%d.png' % index)
         original.save(original_path)
         pixel, palette, pixels = pixelize(original, width, height, int(request.get('colors', 24)), transparent,
-                                          int(request.get('alphaThreshold', 128)), request.get('sampling', 'box'))
+                                          int(request.get('alphaThreshold', 128)), request.get('sampling', 'box'),
+                                          bool(request.get('removeIsolated', False)))
         preview_path = out / ('pixel-%d.png' % index)
         pixel.resize((width * 8, height * 8), Image.Resampling.NEAREST).save(preview_path)
         candidates.append({'original': str(original_path), 'preview': str(preview_path),
