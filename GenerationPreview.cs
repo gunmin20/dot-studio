@@ -16,7 +16,7 @@ public class NativePreview:Control {
  public GeneratedImages result; public GeneratedCandidate candidate;
  public NativePreview(){DoubleBuffered=true;BackColor=Color.FromArgb(25,29,39);}
  protected override void OnPaint(PaintEventArgs e){base.OnPaint(e);if(result==null||candidate==null)return;int z=Math.Max(1,Math.Min(ClientSize.Width/result.width,ClientSize.Height/result.height));int ox=(ClientSize.Width-result.width*z)/2,oy=(ClientSize.Height-result.height*z)/2;
-  for(int y=0;y<result.height;y++)for(int x=0;x<result.width;x++){string c=candidate.pixels[y*result.width+x];using(var b=new SolidBrush(c==null?((x+y)%2==0?Color.FromArgb(55,60,70):Color.FromArgb(43,48,58)):ColorTranslator.FromHtml(c)))e.Graphics.FillRectangle(b,ox+x*z,oy+y*z,z,z);}
+  var brushes=new Dictionary<string,SolidBrush>();try{for(int y=0;y<result.height;y++)for(int x=0;x<result.width;x++){string c=candidate.pixels[y*result.width+x]??((x+y)%2==0?"#373C46":"#2B303A");SolidBrush brush;if(!brushes.TryGetValue(c,out brush)){brush=new SolidBrush(ColorTranslator.FromHtml(c));brushes.Add(c,brush);}e.Graphics.FillRectangle(brush,ox+x*z,oy+y*z,z,z);}}finally{foreach(var brush in brushes.Values)brush.Dispose();}
  }
 }
 public class GenerationPreview:Form {
