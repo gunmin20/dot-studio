@@ -1,14 +1,16 @@
 # 변경 내역
 
-### Editor interface improvements
-
-- Dedicated vertical tool rail with keyboard shortcuts and tooltips.
-- Centered canvas, scrollable margins and responsive toolbar height.
-- Separate layer and selection panels, compact palette actions and dark menus.
-- Added window resizing and canvas alignment regression checks.
-- Manual Windows DPI and visual verification remains required before stable release.
-
 ## 1.0.0-rc.1 (출시 후보 준비)
+
+### UI 및 성능 개선
+
+- 벡터 도구 아이콘, 다크 탭, 선택 색상 HEX 표시 및 독립 상태 표시줄.
+- 반응형 도구 모음, 중앙 정렬, 시작 및 새 프로젝트 화면 맞춤.
+- 부분 캔버스 갱신, 팔레트·레이어 일괄 갱신, 파일 변경 기반 동기화와 주기적 전체 검사.
+- 되돌리기 및 다시 실행 기록 용량 제한.
+- 색상·배율·좌표·창 크기 회귀 테스트 추가.
+
+### 주요 기능
 
 - 고정 픽셀 격자, 팔레트, 레이어, 펜·지우개·채우기·스포이트 및 도형 편집.
 - 브러시 크기 1~16, 타원, 선택 영역 회전, 레이어 병합.
