@@ -96,3 +96,7 @@ DreamShaper 8은 Stable Diffusion 1.5 기반 모델입니다. 모델 사용에�
 ### Development builds
 
 Windows CI compiles the editor and runs startup, editor regression, Python and Node tests. Download the `DotStudio-Windows` artifact from a successful [Actions run](https://github.com/gunmin20/dot-studio/actions). These are development builds, not validated releases. The AI runtime and model are optional and not bundled. GUI behavior still requires manual Windows testing. See [release checklist](RELEASE-CHECKLIST.md).
+
+## 라이선스
+
+Dot Studio 자체 소스 코드는 [MIT License](LICENSE)를 따릅니다. 외부 라이브러리, AI 모델 및 런타임에는 각각의 라이선스가 적용됩니다. 모델 가중치는 배포 ZIP에 포함하지 않습니다.
