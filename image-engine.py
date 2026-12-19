@@ -93,18 +93,39 @@ def remove_isolated_pixels(opaque):
     return opaque & neighbors
 
 
+def detect_grid(image, max_cell=64):
+    """Detect exact repeated pixel blocks; return 1 for ambiguous/noisy images."""
+    import numpy as np
+    rgba = np.array(image.convert('RGBA'))
+    rgba[rgba[:, :, 3] == 0] = 0
+    h, w = rgba.shape[:2]
+    xs = np.flatnonzero(np.any(rgba[:, 1:] != rgba[:, :-1], axis=(0, 2))) + 1
+    ys = np.flatnonzero(np.any(rgba[1:] != rgba[:-1], axis=(1, 2))) + 1
+    if len(xs) < 2 or len(ys) < 2:
+        return 1
+    for cell in range(min(max_cell, w, h), 1, -1):
+        if w % cell == 0 and h % cell == 0 and np.all(xs % cell == 0) and np.all(ys % cell == 0):
+            return cell
+    return 1
+
+
 def pixelize(image, width, height, color_count=24, transparent=True, alpha_threshold=128, sampling="box", remove_isolated=False):
     import numpy as np
     from PIL import Image
     if not (2 <= color_count <= 256 and 1 <= alpha_threshold <= 255):
         raise ValueError('색상 수는 2~256, 투명도 기준은 1~255입니다.')
-    if sampling not in ('box', 'nearest'):
+    if sampling not in ('box', 'nearest', 'auto'):
         raise ValueError('지원하지 않는 격자 변환 방식입니다.')
     image = image.convert('RGBA')
     if transparent:
         pixels = np.array(image)
         pixels[background_mask(image), 3] = 0
         image = Image.fromarray(pixels)
+    if sampling == 'auto':
+        cell = detect_grid(image)
+        if cell > 1:
+            image = image.resize((image.width // cell, image.height // cell), Image.Resampling.NEAREST)
+        sampling = 'nearest' if cell > 1 else 'box'
     # Premultiplied resizing avoids white fringes around the transparent silhouette.
     scale = min(width / image.width, height / image.height)
     fitted = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))
