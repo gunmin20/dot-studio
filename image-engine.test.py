@@ -8,6 +8,20 @@ engine = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(engine)
 
 class PixelConversionTests(unittest.TestCase):
+    def test_detect_scaled_grid(self):
+        image = Image.new('RGB', (8, 8))
+        for y in range(8):
+            for x in range(8):
+                image.putpixel((x, y), (x * 30, y * 30, 100))
+        scaled = image.resize((32, 32), Image.Resampling.NEAREST)
+        self.assertEqual(engine.detect_grid(scaled), 4)
+        self.assertEqual(engine.detect_grid(image), 1)
+        self.assertEqual(engine.pixelize(scaled, 8, 8, 64, False, sampling='auto')[2],
+                         engine.pixelize(image, 8, 8, 64, False, sampling='nearest')[2])
+
+    def test_uniform_image_has_no_identifiable_grid(self):
+        self.assertEqual(engine.detect_grid(Image.new('RGB', (32, 32), 'red')), 1)
+
     def test_edge_background_removed_but_enclosed_highlight_preserved(self):
         image = Image.new('RGB', (32, 32), 'white')
         draw = ImageDraw.Draw(image)
