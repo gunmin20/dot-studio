@@ -27,7 +27,7 @@ jobs:
       - name: Test local generation
         run: node --test local-generation.test.mjs
       - name: Package editor
-        shell: powershell
+        shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist
           Copy-Item DotStudio.exe,README.md,bridge.mjs,local-generation.mjs,image-engine.py,setup-image-engine.ps1,사용설명서.txt,example-spaceship.dot.json,example-spaceship.png -Destination dist
