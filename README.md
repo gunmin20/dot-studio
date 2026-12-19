@@ -6,7 +6,7 @@ Windows용 고정 격자 도트 편집기입니다. 로컬 이미지 모델이 �
 
 ## 실행
 
-`DotStudio.exe`를 실행하세요. 이 컴퓨터에는 이미지 엔진이 프로그램의 `runtime/` 폴더에 설치되어 있습니다.
+현재 버전은 0.9.0-preview 개발 빌드입니다. [Actions](https://github.com/gunmin20/dot-studio/actions)의 성공한 Windows 빌드에서 DotStudio-Windows 아티팩트를 내려받고 내부 ZIP을 모두 압축 해제한 뒤 `DotStudio.exe`를 실행하세요. 기본 편집에는 AI 런타임이나 NVIDIA GPU가 필요하지 않습니다. 정식 릴리스는 아직 검증 중입니다.
 
 다른 컴퓨터에서 로컬 이미지 생성을 준비하려면 Windows PowerShell에서 다음을 실행합니다.
 
@@ -16,7 +16,7 @@ Windows용 고정 격자 도트 편집기입니다. 로컬 이미지 모델이 �
 
 최초 설치는 Python, CUDA 지원 PyTorch, DreamShaper 8 모델을 내려받습니다. 여러 GB의 다운로드와 약 15GB 이상의 여유 공간이 필요합니다. 설치 후 이미지 생성은 로컬 GPU에서 실행됩니다. 런타임과 모델은 Git 및 배포 ZIP에 포함하지 않습니다.
 
-요구 환경: Windows, .NET Framework 4.x, NVIDIA CUDA GPU. 현재 구현은 RTX 5060 Laptop 8GB를 대상으로 준비했습니다. 한국어 요청 해석에는 실행 중인 Ollama와 `qwen2.5-coder:7b`가 필요합니다. 영어 요청은 Ollama 없이도 사용할 수 있습니다. MCP 연결은 Node.js 22 이상이 필요합니다.
+기본 편집 요구 환경: Windows, .NET Framework 4.x. AI 생성에는 별도로 NVIDIA CUDA GPU가 필요합니다. 현재 구현은 RTX 5060 Laptop 8GB를 대상으로 준비했습니다. 한국어 요청 해석에는 실행 중인 Ollama와 `qwen2.5-coder:7b`가 필요합니다. 영어 요청은 Ollama 없이도 사용할 수 있습니다. MCP 연결은 Node.js 22 이상이 필요합니다.
 
 ## 그림 생성
 
@@ -66,9 +66,13 @@ DreamShaper 8은 Stable Diffusion 1.5 기반 모델입니다. 모델 사용에�
 설정 · MCP의 **AI 보정 · 고립된 1픽셀 제거**를 켜면 AI 생성 결과에서 주변 8칸이 모두 투명한 단독 픽셀만 제거합니다. 대각선으로 이어진 선과 물체 내부 디테일은 유지합니다. 기본은 꺼짐이며, 별이나 반짝임처럼 의도된 단독 픽셀도 제거될 수 있으므로 적용 전 미리보기를 확인하세요. 이미지 가져오기에는 이 옵션이 적용되지 않습니다.
 
 
-## Editor development preview
+## 추가 편집 기능 (개발 빌드)
 
-The `refactor/editor-foundation` branch contains experimental editor improvements: layer duplication, deletion, renaming and ordering; mirrored painting; line and rectangle tools; rectangular selection, copy/paste, movement and flipping; animation frame capture, playback, sprite sheet export and separate `.dotanim.json` files; onion skin; automatic detection of exact repeated pixel blocks. Animation frames are flattened captures, not independently editable layered documents.
+레이어 복제·삭제·이름 변경·순서 변경·병합, 대칭 그리기, 1~16픽셀 정사각형 브러시, 선·사각형·타원, 영역 선택·복사·붙여넣기·이동·반전·90도 회전을 지원합니다. 애니메이션은 프레임 캡처, 재생, 스프라이트 시트 내보내기, 별도 `.dotanim.json` 파일 및 어니언 스킨을 지원합니다. 프레임은 합성된 캡처이며 독립적인 레이어 편집 문서가 아닙니다.
+
+## 자동 저장과 복구
+
+편집기 자동 저장 시 직전 상태를 `project.json.bak`에 보관합니다. 설정 · MCP에서 이전 자동 저장을 복구할 수 있습니다. 시작 시 현재 파일을 읽지 못하면 백업 복구를 제안하며, 손상 원본은 별도 파일로 보존합니다. 백업은 한 세대만 유지되므로 중요한 작업은 별도 `.dot.json` 파일로 저장하세요. MCP 외부 변경의 백업은 보장하지 않습니다.
 
 ### Keyboard shortcuts
 
@@ -82,6 +86,8 @@ The `refactor/editor-foundation` branch contains experimental editor improvement
 | R | Rectangle |
 | F | Filled rectangle |
 | M | Selection |
+| O | Ellipse |
+| Ctrl+S | Save project |
 | Ctrl+C / Ctrl+V | Copy / paste selection |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Ctrl+mouse wheel | Zoom |
@@ -89,4 +95,4 @@ The `refactor/editor-foundation` branch contains experimental editor improvement
 
 ### Development builds
 
-Windows CI compiles the editor and runs Python and Node regression tests. Download the `DotStudio-Windows` artifact from a successful [Actions run](https://github.com/gunmin20/dot-studio/actions). These are development builds, not validated releases. The AI runtime and model are optional and not bundled. GUI behavior still requires manual Windows testing.
+Windows CI compiles the editor and runs startup, editor regression, Python and Node tests. Download the `DotStudio-Windows` artifact from a successful [Actions run](https://github.com/gunmin20/dot-studio/actions). These are development builds, not validated releases. The AI runtime and model are optional and not bundled. GUI behavior still requires manual Windows testing. See [release checklist](RELEASE-CHECKLIST.md).
