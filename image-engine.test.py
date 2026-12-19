@@ -8,6 +8,14 @@ engine = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(engine)
 
 class PixelConversionTests(unittest.TestCase):
+    def test_color_speckle_cleanup_preserves_high_contrast_details(self):
+        image = Image.new('RGBA', (8, 8), (100, 100, 100, 255))
+        image.putpixel((2, 2), (120, 110, 100, 255))
+        image.putpixel((5, 5), (240, 240, 240, 255))
+        result, _, _ = engine.pixelize(image, 8, 8, 16, False, clean_speckles=True)
+        self.assertEqual(result.getpixel((2, 2)), (100, 100, 100, 255))
+        self.assertEqual(result.getpixel((5, 5)), (240, 240, 240, 255))
+
     def test_detect_scaled_grid(self):
         image = Image.new('RGB', (8, 8))
         for y in range(8):
