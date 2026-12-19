@@ -34,6 +34,19 @@ jobs:
             if (Test-Path $log) { Get-Content $log }
             throw "Editor startup failed: $($process.ExitCode)"
           }
+      - name: Test editor regression
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath ./DotStudio.exe -ArgumentList '--regression-test' -PassThru
+          if (-not $process.WaitForExit(60000)) {
+            $process.Kill()
+            throw 'Editor regression timed out'
+          }
+          if ($process.ExitCode -ne 0) {
+            $log = Join-Path ([System.IO.Path]::GetTempPath()) 'dotstudio-smoke-error.txt'
+            if (Test-Path $log) { Get-Content $log }
+            throw "Editor regression failed: $($process.ExitCode)"
+          }
       - name: Test image processing
         run: |
           python -m pip install pillow numpy
