@@ -1,5 +1,13 @@
 # 변경 내역
 
+### Editor interface improvements
+
+- Dedicated vertical tool rail with keyboard shortcuts and tooltips.
+- Centered canvas, scrollable margins and responsive toolbar height.
+- Separate layer and selection panels, compact palette actions and dark menus.
+- Added window resizing and canvas alignment regression checks.
+- Manual Windows DPI and visual verification remains required before stable release.
+
 ## 1.0.0-rc.1 (출시 후보 준비)
 
 - 고정 픽셀 격자, 팔레트, 레이어, 펜·지우개·채우기·스포이트 및 도형 편집.
