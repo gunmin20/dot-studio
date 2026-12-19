@@ -59,7 +59,7 @@ jobs:
           New-Item -ItemType Directory -Path dist
           Copy-Item DotStudio.exe,README.md,bridge.mjs,local-generation.mjs,image-engine.py,setup-image-engine.ps1,사용설명서.txt,example-spaceship.dot.json,example-spaceship.png -Destination dist
           Copy-Item assets -Destination dist -Recurse
-          Copy-Item RELEASE-CHECKLIST.md -Destination dist
+          Copy-Item RELEASE-CHECKLIST.md,LICENSE -Destination dist
           Compress-Archive -Path dist/* -DestinationPath DotStudio-Windows.zip
           $hash = (Get-FileHash DotStudio-Windows.zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  DotStudio-Windows.zip" | Set-Content -Encoding ascii SHA256SUMS.txt
@@ -71,7 +71,7 @@ jobs:
           if ($expected -ne $actual) { throw 'ZIP checksum mismatch' }
           $target = Join-Path $env:RUNNER_TEMP "Dot Studio package $([guid]::NewGuid())"
           Expand-Archive DotStudio-Windows.zip -DestinationPath $target
-          foreach ($name in @('DotStudio.exe','README.md','사용설명서.txt','bridge.mjs','local-generation.mjs','image-engine.py','setup-image-engine.ps1','assets/dot-studio.ico','RELEASE-CHECKLIST.md')) {
+          foreach ($name in @('DotStudio.exe','README.md','사용설명서.txt','bridge.mjs','local-generation.mjs','image-engine.py','setup-image-engine.ps1','assets/dot-studio.ico','RELEASE-CHECKLIST.md','LICENSE')) {
             if (-not (Test-Path (Join-Path $target $name) -PathType Leaf)) { throw "Missing package file: $name" }
           }
           $env:DOTSTUDIO_HOME = Join-Path $env:RUNNER_TEMP "dotstudio-package-$([guid]::NewGuid())"
