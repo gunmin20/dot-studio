@@ -6,7 +6,7 @@ Windows용 고정 격자 도트 편집기입니다. 로컬 이미지 모델이 �
 
 ## 실행
 
-현재 버전은 0.9.0-preview 개발 빌드입니다. [Actions](https://github.com/gunmin20/dot-studio/actions)의 성공한 Windows 빌드에서 DotStudio-Windows 아티팩트를 내려받고 내부 ZIP을 모두 압축 해제한 뒤 `DotStudio.exe`를 실행하세요. 기본 편집에는 AI 런타임이나 NVIDIA GPU가 필요하지 않습니다. 정식 릴리스는 아직 검증 중입니다.
+현재 버전은 1.0.0-rc.1 출시 후보 빌드입니다. [Actions](https://github.com/gunmin20/dot-studio/actions)의 성공한 Windows 빌드에서 DotStudio-Windows 아티팩트를 내려받고 내부 ZIP을 모두 압축 해제한 뒤 `DotStudio.exe`를 실행하세요. 기본 편집에는 AI 런타임이나 NVIDIA GPU가 필요하지 않습니다. 정식 릴리스는 아직 검증 중입니다.
 
 다른 컴퓨터에서 로컬 이미지 생성을 준비하려면 Windows PowerShell에서 다음을 실행합니다.
 
@@ -100,3 +100,5 @@ Windows CI compiles the editor and runs startup, editor regression, Python and N
 ## 라이선스
 
 Dot Studio 자체 소스 코드는 [MIT License](LICENSE)를 따릅니다. 외부 라이브러리, AI 모델 및 런타임에는 각각의 라이선스가 적용됩니다. 모델 가중치는 배포 ZIP에 포함하지 않습니다.
+
+캔버스 이동: 가운데 마우스 버튼 드래그. 확대/축소: Ctrl + 마우스 휠 (커서 위치 기준).
