@@ -1,0 +1,51 @@
+name: Windows build
+on:
+  push:
+    branches: [main, refactor/editor-foundation]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile editor
+        shell: powershell
+        run: ./build.ps1
+      - name: Smoke test editor startup
+        shell: pwsh
+        run: |
+          $env:DOTSTUDIO_HOME = Join-Path $env:RUNNER_TEMP "dotstudio-smoke-$([guid]::NewGuid())"
+          $process = Start-Process -FilePath ./DotStudio.exe -ArgumentList '--smoke-test' -PassThru
+          if (-not $process.WaitForExit(30000)) {
+            $process.Kill()
+            throw 'Editor startup timed out'
+          }
+          if ($process.ExitCode -ne 0) {
+            $log = Join-Path ([System.IO.Path]::GetTempPath()) 'dotstudio-smoke-error.txt'
+            if (Test-Path $log) { Get-Content $log }
+            throw "Editor startup failed: $($process.ExitCode)"
+          }
+      - name: Test image processing
+        run: |
+          python -m pip install pillow numpy
+          python image-engine.test.py
+      - name: Test local generation
+        run: node --test local-generation.test.mjs
+      - name: Package editor
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist
+          Copy-Item DotStudio.exe,README.md,bridge.mjs,local-generation.mjs,image-engine.py,setup-image-engine.ps1,사용설명서.txt,example-spaceship.dot.json,example-spaceship.png -Destination dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DotStudio-Windows
+          path: dist/

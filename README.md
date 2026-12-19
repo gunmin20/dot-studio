@@ -62,3 +62,29 @@ DreamShaper 8은 Stable Diffusion 1.5 기반 모델입니다. 모델 사용에�
 ## 고립 픽셀 제거
 
 설정 · MCP의 **AI 보정 · 고립된 1픽셀 제거**를 켜면 AI 생성 결과에서 주변 8칸이 모두 투명한 단독 픽셀만 제거합니다. 대각선으로 이어진 선과 물체 내부 디테일은 유지합니다. 기본은 꺼짐이며, 별이나 반짝임처럼 의도된 단독 픽셀도 제거될 수 있으므로 적용 전 미리보기를 확인하세요. 이미지 가져오기에는 이 옵션이 적용되지 않습니다.
+
+
+## Editor development preview
+
+The `refactor/editor-foundation` branch contains experimental editor improvements: layer duplication, deletion, renaming and ordering; mirrored painting; line and rectangle tools; rectangular selection, copy/paste, movement and flipping; animation frame capture, playback, sprite sheet export and separate `.dotanim.json` files; onion skin; automatic detection of exact repeated pixel blocks. Animation frames are flattened captures, not independently editable layered documents.
+
+### Keyboard shortcuts
+
+| Key | Tool |
+| --- | --- |
+| B | Pencil |
+| E | Eraser |
+| G | Fill |
+| I | Eyedropper |
+| L | Line |
+| R | Rectangle |
+| F | Filled rectangle |
+| M | Selection |
+| Ctrl+C / Ctrl+V | Copy / paste selection |
+| Ctrl+Z / Ctrl+Y | Undo / redo |
+| Ctrl+mouse wheel | Zoom |
+| Delete / Escape | Clear pixels / deselect |
+
+### Development builds
+
+Windows CI compiles the editor and runs Python and Node regression tests. Download the `DotStudio-Windows` artifact from a successful [Actions run](https://github.com/gunmin20/dot-studio/actions). These are development builds, not validated releases. The AI runtime and model are optional and not bundled. GUI behavior still requires manual Windows testing.
