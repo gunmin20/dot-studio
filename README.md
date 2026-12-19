@@ -1,3 +1,5 @@
+<img src="assets/dot-studio-icon.svg" width="96" alt="Dot Studio 아이콘">
+
 # Dot Studio
 
 Windows용 고정 격자 도트 편집기입니다. 로컬 이미지 모델이 그림을 생성하고, 선택한 픽셀 규격으로 변환한 결과를 미리 본 뒤 새 레이어로 적용합니다.
