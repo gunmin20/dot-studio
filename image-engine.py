@@ -109,7 +109,29 @@ def detect_grid(image, max_cell=64):
     return 1
 
 
-def pixelize(image, width, height, color_count=24, transparent=True, alpha_threshold=128, sampling="box", remove_isolated=False):
+def clean_color_speckles(rgba, opaque, tolerance=48):
+    """Replace isolated near-color speckles surrounded by one dominant color."""
+    import numpy as np
+    rgb = rgba[:, :, :3].astype(np.int16)
+    result = rgba.copy()
+    h, w = opaque.shape
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            if not opaque[y, x]:
+                continue
+            neighbors = rgb[y-1:y+2, x-1:x+2].reshape(-1, 3)
+            valid = opaque[y-1:y+2, x-1:x+2].reshape(-1).copy()
+            valid[4] = False
+            colors, counts = np.unique(neighbors[valid], axis=0, return_counts=True)
+            if not len(counts):
+                continue
+            i = counts.argmax()
+            if counts[i] >= 7 and 0 < np.abs(colors[i] - rgb[y, x]).max() <= tolerance:
+                result[y, x, :3] = colors[i]
+    return result
+
+
+def pixelize(image, width, height, color_count=24, transparent=True, alpha_threshold=128, sampling="box", remove_isolated=False, clean_speckles=False):
     import numpy as np
     from PIL import Image
     if not (2 <= color_count <= 256 and 1 <= alpha_threshold <= 255):
@@ -138,6 +160,8 @@ def pixelize(image, width, height, color_count=24, transparent=True, alpha_thres
         opaque = remove_isolated_pixels(opaque)
     if not opaque.any():
         raise ValueError('보정 후 남은 픽셀이 없습니다. 배경 제거·고립 픽셀 제거를 끄거나 투명도 기준을 낮추세요.')
+    if clean_speckles:
+        rgba = clean_color_speckles(rgba, opaque)
     # Derive colors only from visible pixels, without introducing dither speckles.
     visible = Image.fromarray(rgba[:, :, :3][opaque].reshape(1, -1, 3))
     quantized = visible.quantize(colors=color_count, method=Image.Quantize.MEDIANCUT,
@@ -202,7 +226,7 @@ def run(request_path):
         original.save(original_path)
         pixel, palette, pixels = pixelize(original, width, height, int(request.get('colors', 24)), transparent,
                                           int(request.get('alphaThreshold', 128)), request.get('sampling', 'box'),
-                                          bool(request.get('removeIsolated', False)))
+                                          bool(request.get('removeIsolated', False)), bool(request.get('cleanSpeckles', False)))
         preview_path = out / ('pixel-%d.png' % index)
         pixel.resize((width * 8, height * 8), Image.Resampling.NEAREST).save(preview_path)
         candidates.append({'original': str(original_path), 'preview': str(preview_path),
