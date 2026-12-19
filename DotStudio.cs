@@ -175,5 +175,5 @@ public class Studio:Form {
 
  void CopyMcp(){string bridge=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"bridge.mjs");var config=new Dictionary<string,object>();config["dotstudio"]=new {command="node",args=new string[]{bridge},env=new Dictionary<string,string>{{"DOTSTUDIO_HOME",home}}};Clipboard.SetText(json.Serialize(new {mcpServers=config}));Say("MCP JSON 설정을 복사했습니다 · 사용 중인 MCP 클라이언트에 추가하세요");}
  void Say(string text){status.Text=text;} void Error(Exception e){Say("오류: "+e.Message);MessageBox.Show(e.Message,"Dot Studio",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
- [STAThread] public static void Main(){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);try{Application.Run(new Studio());}catch(Exception e){MessageBox.Show(e.Message,"Dot Studio 시작 오류");}}
+ [STAThread] public static void Main(string[] args){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);if(args.Length==1&&args[0]=="--smoke-test"){try{using(var studio=new Studio()){studio.Show();Application.DoEvents();studio.Close();}Environment.ExitCode=0;}catch(Exception e){File.WriteAllText(Path.Combine(Path.GetTempPath(),"dotstudio-smoke-error.txt"),e.ToString());Environment.ExitCode=1;}return;}try{Application.Run(new Studio());}catch(Exception e){MessageBox.Show(e.Message,"Dot Studio 시작 오류");}}
 }
