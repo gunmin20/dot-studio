@@ -61,7 +61,7 @@ public class Studio:Form {
  AddLabel(aiPanel,"결과를 확인한 후 새 레이어로 적용합니다.",false);
  AddLabel(settings,"한국어 해석 모델 · Ollama",true);model=new TextBox {Width=258,Text="qwen2.5-coder:7b",BackColor=bg,ForeColor=fg};settings.Controls.Add(model);
 
- AddLabel(settings,"격자 변환 · AI 생성 / 이미지 가져오기",false);samplingMode=Combo(new string[]{"영역 평균 · 일반 그림","최근접 · 기존 도트 그림"},258);settings.Controls.Add(samplingMode);
+ AddLabel(settings,"격자 변환 · AI 생성 / 이미지 가져오기",false);samplingMode=Combo(new string[]{"영역 평균 · 일반 그림","최근접 · 기존 도트 그림","자동 격자 감지 · AI"},258);settings.Controls.Add(samplingMode);
  AddLabel(settings,"AI 보정 · 최대 색상 수 (2~256)",false);colorCount=Num(2,256,24,258);settings.Controls.Add(colorCount);
  AddLabel(settings,"투명도 기준 · 높을수록 더 제거",false);alphaThreshold=Num(1,255,128,258);settings.Controls.Add(alphaThreshold);
  removeIsolated=new CheckBox {Text="AI 보정 · 고립된 1픽셀 제거",Checked=false,AutoSize=true};settings.Controls.Add(removeIsolated);
@@ -138,7 +138,7 @@ public class Studio:Form {
   busy=true;cancelRequested=false;generate.Enabled=false;cancelGeneration.Enabled=true;generate.Text="그림 생성 중…";
   string request=Path.Combine(home,"request-"+Guid.NewGuid().ToString()+".json");
   try{
-   File.WriteAllText(request,json.Serialize(new {model=model.Text,prompt=prompt.Text,revision=doc.revision,width=doc.width,height=doc.height,sampling=samplingMode.SelectedIndex==1?"nearest":"box",removeIsolated=removeIsolated.Checked,colors=(int)colorCount.Value,alphaThreshold=(int)alphaThreshold.Value,transparent=transparentBackground.Checked,seed=new Random().Next(1,100000000)}),new UTF8Encoding(false));
+   File.WriteAllText(request,json.Serialize(new {model=model.Text,prompt=prompt.Text,revision=doc.revision,width=doc.width,height=doc.height,sampling=samplingMode.SelectedIndex==2?"auto":samplingMode.SelectedIndex==1?"nearest":"box",removeIsolated=removeIsolated.Checked,colors=(int)colorCount.Value,alphaThreshold=(int)alphaThreshold.Value,transparent=transparentBackground.Checked,seed=new Random().Next(1,100000000)}),new UTF8Encoding(false));
    string engine=Path.Combine(baseDir,"image-engine.py");
    var start=new ProcessStartInfo(python,"\""+engine+"\" \""+request+"\"") {UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8};
    aiProcess=new Process {StartInfo=start};
