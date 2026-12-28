@@ -146,8 +146,49 @@ public class Studio:Form {
  void RefreshFrames(ListBox list,int index){list.BeginUpdate();try{list.Items.Clear();for(int i=0;i<frames.Count;i++)list.Items.Add("Frame "+(i+1));list.SelectedIndex=frames.Count==0?-1:Math.Max(0,Math.Min(index,frames.Count-1));}finally{list.EndUpdate();}onionIndex=list.SelectedIndex;canvas.Invalidate();}
  void ReorderFrame(ListBox list,int delta){int i=list.SelectedIndex,j=i+delta;if(i<0||j<0||j>=frames.Count)return;var frame=frames[i];frames.RemoveAt(i);frames.Insert(j,frame);RefreshFrames(list,j);}
  void PreviewAnimation(int fps){if(frames.Count==0)return;using(var d=new Form{Text="Animation Preview",Width=480,Height=480,StartPosition=FormStartPosition.CenterParent})using(var clock=new System.Windows.Forms.Timer{Interval=Math.Max(1,1000/fps)}){int index=0;var view=new PictureBox{Dock=DockStyle.Fill,BackColor=Color.FromArgb(40,45,57)};view.Paint+=(s,e)=>{var b=frames[index];int scale=Math.Max(1,Math.Min(view.Width/b.Width,view.Height/b.Height));e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;e.Graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;e.Graphics.DrawImage(b,new Rectangle((view.Width-b.Width*scale)/2,(view.Height-b.Height*scale)/2,b.Width*scale,b.Height*scale));};d.Controls.Add(view);clock.Tick+=(s,e)=>{index=(index+1)%frames.Count;view.Invalidate();};clock.Start();d.ShowDialog(this);clock.Stop();}}
- void ExportSheet(){if(frames.Count==0)return;using(var d=new SaveFileDialog{Filter="PNG|*.png",FileName="spritesheet.png"})if(d.ShowDialog()==DialogResult.OK){int w=frames[0].Width,h=frames[0].Height,cols=Math.Min(8,frames.Count),rows=(frames.Count+cols-1)/cols;using(var b=new Bitmap(w*cols,h*rows,PixelFormat.Format32bppArgb)){using(var g=Graphics.FromImage(b)){g.Clear(Color.Transparent);for(int i=0;i<frames.Count;i++)g.DrawImageUnscaled(frames[i],(i%cols)*w,(i/cols)*h);}b.Save(d.FileName,ImageFormat.Png);}Say("Sprite Sheet 저장 완료");}}
- void ExportPng(){Poll();using(var d=new SaveFileDialog {Filter="PNG 이미지|*.png",FileName="artwork-"+scaleBox.Value+"x.png"})if(d.ShowDialog()==DialogResult.OK){using(var b=Render((int)scaleBox.Value))b.Save(d.FileName,ImageFormat.Png);Say("PNG 저장 완료 · 정수 배율 / 투명 배경");}}
+ static void WritePngAtomic(string path, Bitmap image){
+  string temp=path+".tmp-"+Guid.NewGuid().ToString("N");
+  try{
+   image.Save(temp,ImageFormat.Png);
+   if(File.Exists(path))File.Replace(temp,path,null);
+   else File.Move(temp,path);
+  }finally{if(File.Exists(temp))File.Delete(temp);}
+ }
+
+ void WriteArtwork(string path,int scale){
+  using(var image=Render(scale))WritePngAtomic(path,image);
+ }
+
+ static void WriteSheet(string path,IList<Bitmap> images){
+  int w=images[0].Width,h=images[0].Height;
+  int cols=Math.Min(8,images.Count),rows=(images.Count+cols-1)/cols;
+  using(var sheet=new Bitmap(w*cols,h*rows,PixelFormat.Format32bppArgb)){
+   using(var g=Graphics.FromImage(sheet)){
+    g.Clear(Color.Transparent);
+    for(int i=0;i<images.Count;i++)
+     g.DrawImageUnscaled(images[i],(i%cols)*w,(i/cols)*h);
+   }
+   WritePngAtomic(path,sheet);
+  }
+ }
+
+ void ExportSheet(){
+  if(frames.Count==0)return;
+  using(var d=new SaveFileDialog{Filter="PNG|*.png",FileName="spritesheet.png"})
+   if(d.ShowDialog()==DialogResult.OK){
+    WriteSheet(d.FileName,frames);
+    Say("Sprite Sheet 저장 완료");
+   }
+ }
+
+ void ExportPng(){
+  Poll();
+  using(var d=new SaveFileDialog {Filter="PNG 이미지|*.png",FileName="artwork-"+scaleBox.Value+"x.png"})
+   if(d.ShowDialog()==DialogResult.OK){
+    WriteArtwork(d.FileName,(int)scaleBox.Value);
+    Say("PNG 저장 완료 · 정수 배율 / 투명 배경");
+   }
+ }
  internal static Color SampleImage(Bitmap source,int x,int y,int width,int height,bool nearest){
   double sx=(double)source.Width/width,sy=(double)source.Height/height;
   if(nearest)return source.GetPixel(Math.Min(source.Width-1,(int)((x+0.5)*sx)),Math.Min(source.Height-1,(int)((y+0.5)*sy)));
@@ -203,6 +244,79 @@ public class Studio:Form {
  void CopyMcp(){string bridge=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"bridge.mjs");var config=new Dictionary<string,object>();config["dotstudio"]=new {command="node",args=new string[]{bridge},env=new Dictionary<string,string>{{"DOTSTUDIO_HOME",home}}};Clipboard.SetText(json.Serialize(new {mcpServers=config}));Say("MCP JSON 설정을 복사했습니다 · 사용 중인 MCP 클라이언트에 추가하세요");}
  void Say(string text){status.Text=text;} void Error(Exception e){Say("오류: "+e.Message);MessageBox.Show(e.Message,"Dot Studio",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
  static void Require(bool condition,string message){if(!condition)throw new Exception("Regression: "+message);}
- void RunRegression(){Require(!File.Exists(state+".bak"),"test requires fresh isolated project");string color=doc.palette[0];selected=color;tool.SelectedIndex=0;brushSize=2;Mutate(()=>PaintPixel(0,0));Require(doc.layers[0].pixels.Count(p=>p==color)==4,"2x2 brush");Require(Read().layers[0].pixels[0]==color,"persisted pixel");History(false);Require(doc.layers[0].pixels.All(p=>p==null),"undo");History(true);Require(doc.layers[0].pixels.Count(p=>p==color)==4,"redo");selection=new Rectangle(0,0,2,2);ClearSelection();Require(doc.layers[0].pixels.All(p=>p==null),"clear selection");Mutate(()=>Fill(0,0));Require(doc.layers[0].pixels.All(p=>p==color),"flood fill");Require(File.Exists(state+".bak"),"backup exists");Require(Decode(File.ReadAllText(state+".bak",Encoding.UTF8)).layers[0].pixels.All(p=>p==null),"backup previous state");Mutate(()=>{doc=Fresh(8,8);doc.layers[0].pixels[0]=color;});selection=new Rectangle(0,0,2,3);RotateSelection();Require(doc.layers[0].pixels[2]==color&&doc.layers[0].pixels[0]==null,"clockwise rotation");Require(Read().layers[0].pixels[2]==color,"rotation persisted");Size=new Size(1000,740);Application.DoEvents();FitCanvas();Application.DoEvents();Require(canvas.Width==doc.width*canvas.zoom+1,"canvas integer zoom");Require(canvas.Left>=0&&canvas.Top>=0,"canvas visible after fit");Require(Math.Abs(canvas.Left-(viewport.ClientSize.Width-canvas.Width)/2)<=20,"canvas centered horizontally");Size=new Size(1360,900);Application.DoEvents();FitCanvas();Application.DoEvents();Require(Math.Abs(canvas.Top-(viewport.ClientSize.Height-canvas.Height)/2)<=20,"canvas centered vertically");tool.SelectedIndex=8;Require(tool.SelectedIndex==8,"ellipse tool selection");Require(selectedColorLabel.Text.Contains(selected),"active color label");Require(selectedColorSwatch.BackColor.ToArgb()==ColorTranslator.FromHtml(selected).ToArgb(),"active color swatch");var firstSwatch=palette.Controls[0];selected=doc.palette[doc.palette.Count-1];UpdatePaletteSelection();Require(Object.ReferenceEquals(firstSwatch,palette.Controls[0]),"palette selection preserves controls");Require(selectedColorLabel.Text.Contains(selected),"palette selection updates label");zoomBox.SelectedIndex=2;Require(canvas.zoom==4&&canvasInfo.Text.Contains("4×"),"zoom status synchronization");Say("regression status");CanvasMove(canvas,new MouseEventArgs(MouseButtons.None,0,4,4,0));Require(status.Text=="regression status","persistent status message");Require(cursorInfo.Text=="X: 1  Y: 1","cursor coordinate status");FitCanvas();Require(canvasInfo.Text.Contains(canvas.zoom+"×"),"fit status synchronization");using(var testList=new ListBox()){frames.Add(new Bitmap(8,8));frames.Add(new Bitmap(8,8));var firstFrame=frames[0];RefreshFrames(testList,0);ReorderFrame(testList,1);Require(Object.ReferenceEquals(frames[1],firstFrame)&&testList.SelectedIndex==1,"animation reorder");Require((string)testList.Items[0]=="Frame 1"&&(string)testList.Items[1]=="Frame 2","animation frame numbering");Require(onionIndex==1,"animation onion selection");frames[1].Dispose();frames.RemoveAt(1);RefreshFrames(testList,1);Require(testList.SelectedIndex==0&&onionIndex==0,"animation deletion selection");frames[0].Dispose();frames.Clear();RefreshFrames(testList,0);Require(onionIndex==-1&&testList.Items.Count==0,"empty animation selection");}AnimationData invalidAnimation;bool invalidRejected=false;try{var invalidFrames=DecodeAnimation("{\"width\":8,\"height\":8,\"fps\":12,\"images\":[\"invalid base64\"]}",out invalidAnimation);foreach(var frame in invalidFrames)frame.Dispose();}catch(FormatException){invalidRejected=true;}Require(invalidRejected,"invalid animation payload rejected");string animationTestPath=Path.Combine(Path.GetTempPath(),"dotstudio-test-"+Guid.NewGuid().ToString("N")+".json");try{WriteAnimationFile(animationTestPath,"first");Require(File.ReadAllText(animationTestPath)=="first","animation file create");WriteAnimationFile(animationTestPath,"second");Require(File.ReadAllText(animationTestPath)=="second","animation file replace");using(var locked=new FileStream(animationTestPath,FileMode.Open,FileAccess.Read,FileShare.None)){bool rejected=false;try{WriteAnimationFile(animationTestPath,"third");}catch(IOException){rejected=true;}catch(UnauthorizedAccessException){rejected=true;}Require(rejected,"locked animation file rejects overwrite");}Require(File.ReadAllText(animationTestPath)=="second","failed overwrite preserves animation");Require(Directory.GetFiles(Path.GetDirectoryName(animationTestPath),Path.GetFileName(animationTestPath)+".tmp-*").Length==0,"animation temp cleanup");}finally{if(File.Exists(animationTestPath))File.Delete(animationTestPath);}var historyTest=new Stack<string>();for(int i=0;i<40;i++)PushHistory(historyTest,i.ToString());Require(historyTest.Count==32&&historyTest.Peek()=="39","history count limit");historyTest.Clear();var largeSnapshot=new string('x',9000000);PushHistory(historyTest,largeSnapshot);PushHistory(historyTest,largeSnapshot);Require(historyTest.Count==1,"history memory limit");PushHistory(historyTest,new string('y',16000001));Require(historyTest.Count==1&&historyTest.Peek().Length==16000001,"oversized newest snapshot retained");}
+ void CheckArtworkPng(){
+  var original=doc;
+  string path=Path.Combine(home,"test-artwork.png");
+  try{
+   doc=Fresh(9,8);
+   var lower=doc.layers[0].pixels;
+   lower[0]="#172238";
+   lower[1]="#172238";
+   lower[71]="#E84393";
+   var upper=new string[72];
+   upper[1]="#00B894";
+   doc.layers.Add(new Layer{name="Top",visible=true,pixels=upper});
+   doc.layers.Add(new Layer{name="Hidden",visible=false,pixels=Enumerable.Repeat("#FFFFFF",72).ToArray()});
+   for(int scale=1;scale<=32;scale++){
+    WriteArtwork(path,scale);
+    using(var image=new Bitmap(path)){
+     Require(image.RawFormat.Guid==ImageFormat.Png.Guid,"PNG format");
+     Require(image.Width==9*scale && image.Height==8*scale,"PNG dimensions at "+scale);
+     for(int y=0;y<image.Height;y++)for(int x=0;x<image.Width;x++){
+      int index=(y/scale)*9+x/scale;
+      int rgb=index==0?0x172238:index==1?0x00B894:index==71?0xE84393:-1;
+      var actual=image.GetPixel(x,y);
+      if(rgb<0 ? actual.A!=0 : actual.A!=255 || (actual.ToArgb()&0xFFFFFF)!=rgb)
+       throw new Exception("PNG mismatch at "+scale+"x ("+x+","+y+")");
+     }
+    }
+   }
+   var before=File.ReadAllBytes(path);
+   bool rejected=false;
+   using(var guard=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.None)){
+    try{WriteArtwork(path,1);}
+    catch(IOException){rejected=true;}
+    catch(UnauthorizedAccessException){rejected=true;}
+   }
+   Require(rejected && before.SequenceEqual(File.ReadAllBytes(path)),"locked PNG preserved");
+   Require(Directory.GetFiles(home,"test-artwork.png.tmp-*").Length==0,"PNG temp cleanup");
+  }finally{
+   doc=original;
+   if(File.Exists(path))File.Delete(path);
+  }
+ }
+
+ void CheckSheetPng(){
+  string path=Path.Combine(home,"test-sheet.png");
+  var images=new List<Bitmap>();
+  try{
+   for(int i=0;i<9;i++){
+    var frame=new Bitmap(9,8,PixelFormat.Format32bppArgb);
+    images.Add(frame);
+    frame.SetPixel(0,0,Color.FromArgb(255,i+1,120,210));
+    frame.SetPixel(8,7,Color.White);
+    if(i!=2 && i!=8)continue;
+    WriteSheet(path,images);
+    using(var sheet=new Bitmap(path)){
+     int columns=i==2?3:8, rows=i==2?1:2;
+     Require(sheet.Width==9*columns && sheet.Height==8*rows,"sprite sheet size");
+     for(int y=0;y<sheet.Height;y++)for(int x=0;x<sheet.Width;x++){
+      int slot=y/8*columns+x/9;
+      var pixel=sheet.GetPixel(x,y);
+      if(slot<=i && x%9==0 && y%8==0)
+       Require(pixel.ToArgb()==Color.FromArgb(255,slot+1,120,210).ToArgb(),"sprite order");
+      else if(slot<=i && x%9==8 && y%8==7)
+       Require(pixel.ToArgb()==Color.White.ToArgb(),"sprite edge");
+      else Require(pixel.A==0,"sprite transparency and unused cells");
+     }
+    }
+   }
+  }finally{
+   foreach(var image in images)image.Dispose();
+   if(File.Exists(path))File.Delete(path);
+  }
+ }
+
+ void RunRegression(){CheckSheetPng();CheckArtworkPng();Require(!File.Exists(state+".bak"),"test requires fresh isolated project");string color=doc.palette[0];selected=color;tool.SelectedIndex=0;brushSize=2;Mutate(()=>PaintPixel(0,0));Require(doc.layers[0].pixels.Count(p=>p==color)==4,"2x2 brush");Require(Read().layers[0].pixels[0]==color,"persisted pixel");History(false);Require(doc.layers[0].pixels.All(p=>p==null),"undo");History(true);Require(doc.layers[0].pixels.Count(p=>p==color)==4,"redo");selection=new Rectangle(0,0,2,2);ClearSelection();Require(doc.layers[0].pixels.All(p=>p==null),"clear selection");Mutate(()=>Fill(0,0));Require(doc.layers[0].pixels.All(p=>p==color),"flood fill");Require(File.Exists(state+".bak"),"backup exists");Require(Decode(File.ReadAllText(state+".bak",Encoding.UTF8)).layers[0].pixels.All(p=>p==null),"backup previous state");Mutate(()=>{doc=Fresh(8,8);doc.layers[0].pixels[0]=color;});selection=new Rectangle(0,0,2,3);RotateSelection();Require(doc.layers[0].pixels[2]==color&&doc.layers[0].pixels[0]==null,"clockwise rotation");Require(Read().layers[0].pixels[2]==color,"rotation persisted");Size=new Size(1000,740);Application.DoEvents();FitCanvas();Application.DoEvents();Require(canvas.Width==doc.width*canvas.zoom+1,"canvas integer zoom");Require(canvas.Left>=0&&canvas.Top>=0,"canvas visible after fit");Require(Math.Abs(canvas.Left-(viewport.ClientSize.Width-canvas.Width)/2)<=20,"canvas centered horizontally");Size=new Size(1360,900);Application.DoEvents();FitCanvas();Application.DoEvents();Require(Math.Abs(canvas.Top-(viewport.ClientSize.Height-canvas.Height)/2)<=20,"canvas centered vertically");tool.SelectedIndex=8;Require(tool.SelectedIndex==8,"ellipse tool selection");Require(selectedColorLabel.Text.Contains(selected),"active color label");Require(selectedColorSwatch.BackColor.ToArgb()==ColorTranslator.FromHtml(selected).ToArgb(),"active color swatch");var firstSwatch=palette.Controls[0];selected=doc.palette[doc.palette.Count-1];UpdatePaletteSelection();Require(Object.ReferenceEquals(firstSwatch,palette.Controls[0]),"palette selection preserves controls");Require(selectedColorLabel.Text.Contains(selected),"palette selection updates label");zoomBox.SelectedIndex=2;Require(canvas.zoom==4&&canvasInfo.Text.Contains("4×"),"zoom status synchronization");Say("regression status");CanvasMove(canvas,new MouseEventArgs(MouseButtons.None,0,4,4,0));Require(status.Text=="regression status","persistent status message");Require(cursorInfo.Text=="X: 1  Y: 1","cursor coordinate status");FitCanvas();Require(canvasInfo.Text.Contains(canvas.zoom+"×"),"fit status synchronization");using(var testList=new ListBox()){frames.Add(new Bitmap(8,8));frames.Add(new Bitmap(8,8));var firstFrame=frames[0];RefreshFrames(testList,0);ReorderFrame(testList,1);Require(Object.ReferenceEquals(frames[1],firstFrame)&&testList.SelectedIndex==1,"animation reorder");Require((string)testList.Items[0]=="Frame 1"&&(string)testList.Items[1]=="Frame 2","animation frame numbering");Require(onionIndex==1,"animation onion selection");frames[1].Dispose();frames.RemoveAt(1);RefreshFrames(testList,1);Require(testList.SelectedIndex==0&&onionIndex==0,"animation deletion selection");frames[0].Dispose();frames.Clear();RefreshFrames(testList,0);Require(onionIndex==-1&&testList.Items.Count==0,"empty animation selection");}AnimationData invalidAnimation;bool invalidRejected=false;try{var invalidFrames=DecodeAnimation("{\"width\":8,\"height\":8,\"fps\":12,\"images\":[\"invalid base64\"]}",out invalidAnimation);foreach(var frame in invalidFrames)frame.Dispose();}catch(FormatException){invalidRejected=true;}Require(invalidRejected,"invalid animation payload rejected");string animationTestPath=Path.Combine(Path.GetTempPath(),"dotstudio-test-"+Guid.NewGuid().ToString("N")+".json");try{WriteAnimationFile(animationTestPath,"first");Require(File.ReadAllText(animationTestPath)=="first","animation file create");WriteAnimationFile(animationTestPath,"second");Require(File.ReadAllText(animationTestPath)=="second","animation file replace");using(var locked=new FileStream(animationTestPath,FileMode.Open,FileAccess.Read,FileShare.None)){bool rejected=false;try{WriteAnimationFile(animationTestPath,"third");}catch(IOException){rejected=true;}catch(UnauthorizedAccessException){rejected=true;}Require(rejected,"locked animation file rejects overwrite");}Require(File.ReadAllText(animationTestPath)=="second","failed overwrite preserves animation");Require(Directory.GetFiles(Path.GetDirectoryName(animationTestPath),Path.GetFileName(animationTestPath)+".tmp-*").Length==0,"animation temp cleanup");}finally{if(File.Exists(animationTestPath))File.Delete(animationTestPath);}var historyTest=new Stack<string>();for(int i=0;i<40;i++)PushHistory(historyTest,i.ToString());Require(historyTest.Count==32&&historyTest.Peek()=="39","history count limit");historyTest.Clear();var largeSnapshot=new string('x',9000000);PushHistory(historyTest,largeSnapshot);PushHistory(historyTest,largeSnapshot);Require(historyTest.Count==1,"history memory limit");PushHistory(historyTest,new string('y',16000001));Require(historyTest.Count==1&&historyTest.Peek().Length==16000001,"oversized newest snapshot retained");}
  [STAThread] public static void Main(string[] args){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);if(args.Length==1&&args[0]=="--regression-test")Environment.SetEnvironmentVariable("DOTSTUDIO_HOME",Path.Combine(Path.GetTempPath(),"dotstudio-regression-"+Guid.NewGuid().ToString("N")));if(args.Length==1&&(args[0]=="--smoke-test"||args[0]=="--regression-test")){try{using(var studio=new Studio()){studio.Show();Application.DoEvents();if(args[0]=="--regression-test")studio.RunRegression();studio.Close();}Environment.ExitCode=0;}catch(Exception e){File.WriteAllText(Path.Combine(Path.GetTempPath(),"dotstudio-smoke-error.txt"),e.ToString());Environment.ExitCode=1;}return;}try{Application.Run(new Studio());}catch(Exception e){MessageBox.Show(e.Message,"Dot Studio 시작 오류");}}
 }
