@@ -146,8 +146,49 @@ public class Studio:Form {
  void RefreshFrames(ListBox list,int index){list.BeginUpdate();try{list.Items.Clear();for(int i=0;i<frames.Count;i++)list.Items.Add("Frame "+(i+1));list.SelectedIndex=frames.Count==0?-1:Math.Max(0,Math.Min(index,frames.Count-1));}finally{list.EndUpdate();}onionIndex=list.SelectedIndex;canvas.Invalidate();}
  void ReorderFrame(ListBox list,int delta){int i=list.SelectedIndex,j=i+delta;if(i<0||j<0||j>=frames.Count)return;var frame=frames[i];frames.RemoveAt(i);frames.Insert(j,frame);RefreshFrames(list,j);}
  void PreviewAnimation(int fps){if(frames.Count==0)return;using(var d=new Form{Text="Animation Preview",Width=480,Height=480,StartPosition=FormStartPosition.CenterParent})using(var clock=new System.Windows.Forms.Timer{Interval=Math.Max(1,1000/fps)}){int index=0;var view=new PictureBox{Dock=DockStyle.Fill,BackColor=Color.FromArgb(40,45,57)};view.Paint+=(s,e)=>{var b=frames[index];int scale=Math.Max(1,Math.Min(view.Width/b.Width,view.Height/b.Height));e.Graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;e.Graphics.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;e.Graphics.DrawImage(b,new Rectangle((view.Width-b.Width*scale)/2,(view.Height-b.Height*scale)/2,b.Width*scale,b.Height*scale));};d.Controls.Add(view);clock.Tick+=(s,e)=>{index=(index+1)%frames.Count;view.Invalidate();};clock.Start();d.ShowDialog(this);clock.Stop();}}
- void ExportSheet(){if(frames.Count==0)return;using(var d=new SaveFileDialog{Filter="PNG|*.png",FileName="spritesheet.png"})if(d.ShowDialog()==DialogResult.OK){int w=frames[0].Width,h=frames[0].Height,cols=Math.Min(8,frames.Count),rows=(frames.Count+cols-1)/cols;using(var b=new Bitmap(w*cols,h*rows,PixelFormat.Format32bppArgb)){using(var g=Graphics.FromImage(b)){g.Clear(Color.Transparent);for(int i=0;i<frames.Count;i++)g.DrawImageUnscaled(frames[i],(i%cols)*w,(i/cols)*h);}b.Save(d.FileName,ImageFormat.Png);}Say("Sprite Sheet 저장 완료");}}
- void ExportPng(){Poll();using(var d=new SaveFileDialog {Filter="PNG 이미지|*.png",FileName="artwork-"+scaleBox.Value+"x.png"})if(d.ShowDialog()==DialogResult.OK){using(var b=Render((int)scaleBox.Value))b.Save(d.FileName,ImageFormat.Png);Say("PNG 저장 완료 · 정수 배율 / 투명 배경");}}
+ static void WritePngAtomic(string path, Bitmap image){
+  string temp=path+".tmp-"+Guid.NewGuid().ToString("N");
+  try{
+   image.Save(temp,ImageFormat.Png);
+   if(File.Exists(path))File.Replace(temp,path,null);
+   else File.Move(temp,path);
+  }finally{if(File.Exists(temp))File.Delete(temp);}
+ }
+
+ void WriteArtwork(string path,int scale){
+  using(var image=Render(scale))WritePngAtomic(path,image);
+ }
+
+ static void WriteSheet(string path,IList<Bitmap> images){
+  int w=images[0].Width,h=images[0].Height;
+  int cols=Math.Min(8,images.Count),rows=(images.Count+cols-1)/cols;
+  using(var sheet=new Bitmap(w*cols,h*rows,PixelFormat.Format32bppArgb)){
+   using(var g=Graphics.FromImage(sheet)){
+    g.Clear(Color.Transparent);
+    for(int i=0;i<images.Count;i++)
+     g.DrawImageUnscaled(images[i],(i%cols)*w,(i/cols)*h);
+   }
+   WritePngAtomic(path,sheet);
+  }
+ }
+
+ void ExportSheet(){
+  if(frames.Count==0)return;
+  using(var d=new SaveFileDialog{Filter="PNG|*.png",FileName="spritesheet.png"})
+   if(d.ShowDialog()==DialogResult.OK){
+    WriteSheet(d.FileName,frames);
+    Say("Sprite Sheet 저장 완료");
+   }
+ }
+
+ void ExportPng(){
+  Poll();
+  using(var d=new SaveFileDialog {Filter="PNG 이미지|*.png",FileName="artwork-"+scaleBox.Value+"x.png"})
+   if(d.ShowDialog()==DialogResult.OK){
+    WriteArtwork(d.FileName,(int)scaleBox.Value);
+    Say("PNG 저장 완료 · 정수 배율 / 투명 배경");
+   }
+ }
  internal static Color SampleImage(Bitmap source,int x,int y,int width,int height,bool nearest){
   double sx=(double)source.Width/width,sy=(double)source.Height/height;
   if(nearest)return source.GetPixel(Math.Min(source.Width-1,(int)((x+0.5)*sx)),Math.Min(source.Height-1,(int)((y+0.5)*sy)));
