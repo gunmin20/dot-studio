@@ -348,5 +348,68 @@ public class Studio:Form {
  }
 
  void RunRegression(){CheckSheetPng();CheckArtworkPng();Require(!File.Exists(state+".bak"),"test requires fresh isolated project");string color=doc.palette[0];selected=color;tool.SelectedIndex=0;brushSize=2;Mutate(()=>PaintPixel(0,0));Require(doc.layers[0].pixels.Count(p=>p==color)==4,"2x2 brush");Require(Read().layers[0].pixels[0]==color,"persisted pixel");History(false);Require(doc.layers[0].pixels.All(p=>p==null),"undo");History(true);Require(doc.layers[0].pixels.Count(p=>p==color)==4,"redo");selection=new Rectangle(0,0,2,2);ClearSelection();Require(doc.layers[0].pixels.All(p=>p==null),"clear selection");Mutate(()=>Fill(0,0));Require(doc.layers[0].pixels.All(p=>p==color),"flood fill");Require(File.Exists(state+".bak"),"backup exists");Require(Decode(File.ReadAllText(state+".bak",Encoding.UTF8)).layers[0].pixels.All(p=>p==null),"backup previous state");Mutate(()=>{doc=Fresh(8,8);doc.layers[0].pixels[0]=color;});selection=new Rectangle(0,0,2,3);RotateSelection();Require(doc.layers[0].pixels[2]==color&&doc.layers[0].pixels[0]==null,"clockwise rotation");Require(Read().layers[0].pixels[2]==color,"rotation persisted");Size=new Size(1000,740);Application.DoEvents();FitCanvas();Application.DoEvents();Require(canvas.Width==doc.width*canvas.zoom+1,"canvas integer zoom");Require(canvas.Left>=0&&canvas.Top>=0,"canvas visible after fit");Require(Math.Abs(canvas.Left-(viewport.ClientSize.Width-canvas.Width)/2)<=20,"canvas centered horizontally");Size=new Size(1360,900);Application.DoEvents();FitCanvas();Application.DoEvents();Require(Math.Abs(canvas.Top-(viewport.ClientSize.Height-canvas.Height)/2)<=20,"canvas centered vertically");tool.SelectedIndex=8;Require(tool.SelectedIndex==8,"ellipse tool selection");Require(selectedColorLabel.Text.Contains(selected),"active color label");Require(selectedColorSwatch.BackColor.ToArgb()==ColorTranslator.FromHtml(selected).ToArgb(),"active color swatch");var firstSwatch=palette.Controls[0];selected=doc.palette[doc.palette.Count-1];UpdatePaletteSelection();Require(Object.ReferenceEquals(firstSwatch,palette.Controls[0]),"palette selection preserves controls");Require(selectedColorLabel.Text.Contains(selected),"palette selection updates label");zoomBox.SelectedIndex=2;Require(canvas.zoom==4&&canvasInfo.Text.Contains("4×"),"zoom status synchronization");Say("regression status");CanvasMove(canvas,new MouseEventArgs(MouseButtons.None,0,4,4,0));Require(status.Text=="regression status","persistent status message");Require(cursorInfo.Text=="X: 1  Y: 1","cursor coordinate status");FitCanvas();Require(canvasInfo.Text.Contains(canvas.zoom+"×"),"fit status synchronization");using(var testList=new ListBox()){frames.Add(new Bitmap(8,8));frames.Add(new Bitmap(8,8));var firstFrame=frames[0];RefreshFrames(testList,0);ReorderFrame(testList,1);Require(Object.ReferenceEquals(frames[1],firstFrame)&&testList.SelectedIndex==1,"animation reorder");Require((string)testList.Items[0]=="Frame 1"&&(string)testList.Items[1]=="Frame 2","animation frame numbering");Require(onionIndex==1,"animation onion selection");frames[1].Dispose();frames.RemoveAt(1);RefreshFrames(testList,1);Require(testList.SelectedIndex==0&&onionIndex==0,"animation deletion selection");frames[0].Dispose();frames.Clear();RefreshFrames(testList,0);Require(onionIndex==-1&&testList.Items.Count==0,"empty animation selection");}AnimationData invalidAnimation;bool invalidRejected=false;try{var invalidFrames=DecodeAnimation("{\"width\":8,\"height\":8,\"fps\":12,\"images\":[\"invalid base64\"]}",out invalidAnimation);foreach(var frame in invalidFrames)frame.Dispose();}catch(FormatException){invalidRejected=true;}Require(invalidRejected,"invalid animation payload rejected");string animationTestPath=Path.Combine(Path.GetTempPath(),"dotstudio-test-"+Guid.NewGuid().ToString("N")+".json");try{WriteAnimationFile(animationTestPath,"first");Require(File.ReadAllText(animationTestPath)=="first","animation file create");WriteAnimationFile(animationTestPath,"second");Require(File.ReadAllText(animationTestPath)=="second","animation file replace");using(var locked=new FileStream(animationTestPath,FileMode.Open,FileAccess.Read,FileShare.None)){bool rejected=false;try{WriteAnimationFile(animationTestPath,"third");}catch(IOException){rejected=true;}catch(UnauthorizedAccessException){rejected=true;}Require(rejected,"locked animation file rejects overwrite");}Require(File.ReadAllText(animationTestPath)=="second","failed overwrite preserves animation");Require(Directory.GetFiles(Path.GetDirectoryName(animationTestPath),Path.GetFileName(animationTestPath)+".tmp-*").Length==0,"animation temp cleanup");}finally{if(File.Exists(animationTestPath))File.Delete(animationTestPath);}var historyTest=new Stack<string>();for(int i=0;i<40;i++)PushHistory(historyTest,i.ToString());Require(historyTest.Count==32&&historyTest.Peek()=="39","history count limit");historyTest.Clear();var largeSnapshot=new string('x',9000000);PushHistory(historyTest,largeSnapshot);PushHistory(historyTest,largeSnapshot);Require(historyTest.Count==1,"history memory limit");PushHistory(historyTest,new string('y',16000001));Require(historyTest.Count==1&&historyTest.Peek().Length==16000001,"oversized newest snapshot retained");}
- [STAThread] public static void Main(string[] args){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);if(args.Length==1&&args[0]=="--regression-test")Environment.SetEnvironmentVariable("DOTSTUDIO_HOME",Path.Combine(Path.GetTempPath(),"dotstudio-regression-"+Guid.NewGuid().ToString("N")));if(args.Length==1&&(args[0]=="--smoke-test"||args[0]=="--regression-test")){try{using(var studio=new Studio()){studio.Show();Application.DoEvents();if(args[0]=="--regression-test")studio.RunRegression();studio.Close();}Environment.ExitCode=0;}catch(Exception e){File.WriteAllText(Path.Combine(Path.GetTempPath(),"dotstudio-smoke-error.txt"),e.ToString());Environment.ExitCode=1;}return;}try{Application.Run(new Studio());}catch(Exception e){MessageBox.Show(e.Message,"Dot Studio 시작 오류");}}
+ void CheckRepeatedEdits(){
+  Mutate(()=>{doc=Fresh(16,16);layerIndex=0;selection=Rectangle.Empty;});
+  undo.Clear();
+  redo.Clear();
+  tool.SelectedIndex=0;
+  brushSize=1;
+  mirrorX=mirrorY=false;
+  selected=doc.palette[0];
+  var swatches=palette.Controls.Cast<Control>().ToArray();
+  for(int i=0;i<96;i++){
+   int x=i%16,y=i/16;
+   Mutate(()=>PaintPixel(x,y));
+  }
+  Require(undo.Count==32 && redo.Count==0,"bounded repeated edits");
+  for(int i=0;i<32;i++)History(false);
+  Require(undo.Count==0 && redo.Count==32,"undo limit after repeated edits");
+  var pixels=Read().layers[0].pixels;
+  Require(pixels.Take(64).All(c=>c==selected) && pixels.Skip(64).All(c=>c==null),"undo persisted prefix");
+  for(int i=0;i<32;i++)History(true);
+  pixels=Read().layers[0].pixels;
+  Require(pixels.Take(96).All(c=>c==selected) && pixels.Skip(96).All(c=>c==null),"redo persisted prefix");
+  Require(swatches.SequenceEqual(palette.Controls.Cast<Control>()),"unchanged palette reuses buttons");
+  History(false);
+  tool.SelectedIndex=1;
+  Mutate(()=>PaintPixel(0,0));
+  Require(redo.Count==0 && Read().layers[0].pixels[0]==null,"eraser branches history");
+
+  DuplicateLayer();
+  tool.SelectedIndex=0;
+  mirrorX=mirrorY=true;
+  selected=doc.palette[1];
+  Mutate(()=>PaintPixel(0,0));
+  mirrorX=mirrorY=false;
+  var saved=Read();
+  Require(saved.layers.Count==2 && saved.layers[0].pixels[0]==null,"duplicate independent of source");
+  Require(new int[]{0,15,240,255}.All(i=>saved.layers[1].pixels[i]==selected),"mirrored corners");
+  Mutate(()=>doc.palette.Reverse());
+  Require(swatches.All(control=>control.IsDisposed),"reordered palette releases old buttons");
+  Require(palette.Controls[0].AccessibleName==doc.palette[0],"reordered palette reflects document");
+ }
+
+ void CheckMixedCaseColors(){
+  Mutate(()=>{
+   doc=Fresh(8,8);
+   layerIndex=0;
+   while(doc.palette.Count<256)doc.palette.Add("#"+doc.palette.Count.ToString("X6"));
+   var pixels=doc.layers[0].pixels;
+   pixels[0]="#00b894";
+   pixels[1]="#00B894";
+   pixels[3]="#00B894";
+  });
+  selection=new Rectangle(0,0,2,1);
+  CopySelection();
+  selection=new Rectangle(0,1,2,1);
+  PasteSelection();
+  var pasted=Read();
+  Require(pasted.palette.Count==256 && pasted.layers[0].pixels[8]=="#00b894" && pasted.layers[0].pixels[9]=="#00B894","paste into full palette");
+  selected=doc.palette[0];
+  Mutate(()=>Fill(0,0));
+  var result=Read().layers[0].pixels;
+  Require(new int[]{0,1,8,9}.All(i=>result[i]==selected) && result[2]==null && result[3]=="#00B894","mixed case connected fill");
+ }
+
+ [STAThread] public static void Main(string[] args){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);if(args.Length==1&&args[0]=="--regression-test")Environment.SetEnvironmentVariable("DOTSTUDIO_HOME",Path.Combine(Path.GetTempPath(),"dotstudio-regression-"+Guid.NewGuid().ToString("N")));if(args.Length==1&&(args[0]=="--smoke-test"||args[0]=="--regression-test")){try{using(var studio=new Studio()){studio.Show();Application.DoEvents();if(args[0]=="--regression-test"){studio.RunRegression();studio.CheckRepeatedEdits();studio.CheckMixedCaseColors();}studio.Close();}Environment.ExitCode=0;}catch(Exception e){File.WriteAllText(Path.Combine(Path.GetTempPath(),"dotstudio-smoke-error.txt"),e.ToString());Environment.ExitCode=1;}return;}try{Application.Run(new Studio());}catch(Exception e){MessageBox.Show(e.Message,"Dot Studio 시작 오류");}}
 }
