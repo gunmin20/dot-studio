@@ -2,6 +2,8 @@
 
 현재 1.0.0-rc.1 준비 빌드이며 정식 출시를 승인하지 않았습니다.
 
+v1.0.0에서는 기존 기능의 오류 수정, 데이터 보호, 검증과 배포 준비에 집중합니다. 신규 도구와 UI 개편은 출시 이후에 검토합니다.
+
 ## 필수 검증
 
 - [x] Windows CI 빌드, 시작 smoke test, Python/Node 테스트 통과 (commit `6a5f7f2`, [run 50507159636](https://github.com/gunmin20/dot-studio/actions/runs/50507159636); 이후 코드 변경 시 재검증)
@@ -21,6 +23,17 @@
 
 - [x] PR #2 최종 Windows CI 통과 ([run 50510561902](https://github.com/gunmin20/dot-studio/actions/runs/50510561902), commit `73bfb8d`). 편집 회귀 테스트, UI 상태, 기록 제한, 애니메이션 순서 및 손상 데이터 거부, 파일 생성/교체/잠금 실패 테스트 포함.
 - [ ] main 병합 후 CI 및 배포 ZIP 확인 ([run 50510653479](https://github.com/gunmin20/dot-studio/actions/runs/50510653479)).
+
+- [x] PR #4와 #5 병합 후 [Windows CI 116](https://github.com/gunmin20/dot-studio/actions/runs/52225417082) 통과 (`a19c654`). MCP 백업과 충돌 처리, PNG 1~32배 픽셀 비교, 3·9프레임 시트 확인. 최종 배포본은 별도 검증합니다.
+
+## 프로젝트 복구 수동 확인
+
+실제 작업 폴더와 분리된 빈 테스트 폴더를 `DOTSTUDIO_HOME`으로 지정하고 같은 환경에서 편집기를 실행합니다.
+
+1. 픽셀 두 개를 각각 따로 그려 저장한 뒤 종료합니다. 폴더의 `project.json`과 `project.json.bak`을 다른 위치에 복사합니다.
+2. 테스트 폴더의 `project.json`만 잘못된 JSON으로 바꿉니다. 다시 실행해서 복구를 취소하고 두 파일이 그대로인지 확인합니다.
+3. 다시 실행해서 복구를 승인합니다. 직전 상태의 픽셀 한 개가 보이고 손상 원본이 `project.json.corrupt-*`로 남아야 합니다.
+4. 한 번 더 종료하고 실행했을 때 복구 안내 없이 같은 그림이 열리는지 확인합니다. 테스트 후 환경 변수를 원래대로 되돌립니다.
 
 ## 수동 출시 승인 절차
 
