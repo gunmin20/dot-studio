@@ -52,7 +52,7 @@ jobs:
           python -m pip install pillow numpy
           python image-engine.test.py
       - name: Test local generation
-        run: node --test local-generation.test.mjs
+        run: node --test local-generation.test.mjs bridge.test.mjs
       - name: Package editor
         shell: pwsh
         run: |
