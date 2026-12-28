@@ -44,7 +44,7 @@ Windows용 고정 격자 도트 편집기입니다. 로컬 이미지 모델이 �
 ```powershell
 ./build.ps1
 ./runtime/python/python.exe image-engine.test.py
-node --test local-generation.test.mjs
+node --test local-generation.test.mjs bridge.test.mjs
 ```
 
 `DotStudio.cs`는 편집기, `GenerationPreview.cs`는 후보 비교 화면, `image-engine.py`는 로컬 이미지 생성과 도트 변환입니다. 자동 저장은 사용자 LocalAppData의 `DotStudio/project.json`에 저장되며, `DOTSTUDIO_HOME`으로 별도 경로를 지정할 수 있습니다.
@@ -78,7 +78,7 @@ DreamShaper 8은 Stable Diffusion 1.5 기반 모델입니다. 모델 사용에�
 
 ## 자동 저장과 복구
 
-편집기 자동 저장 시 직전 상태를 `project.json.bak`에 보관합니다. 설정 · MCP에서 이전 자동 저장을 복구할 수 있습니다. 시작 시 현재 파일을 읽지 못하면 백업 복구를 제안하며, 손상 원본은 별도 파일로 보존합니다. 백업은 한 세대만 유지되므로 중요한 작업은 별도 `.dot.json` 파일로 저장하세요. MCP 외부 변경의 백업은 보장하지 않습니다.
+편집기 자동 저장 또는 MCP를 통한 프로젝트 변경 시 직전 상태를 `project.json.bak`에 보관합니다. 설정 · MCP에서 이전 자동 저장을 복구할 수 있습니다. 시작 시 현재 파일을 읽지 못하면 백업 복구를 제안하며, 손상 원본은 별도 파일로 보존합니다. 백업은 한 세대만 유지되므로 중요한 작업은 별도 `.dot.json` 파일로 저장하세요. 편집기와 MCP가 같은 백업을 사용하므로 둘 중 어느 쪽에서든 다음 저장이 성공하면 백업이 갱신됩니다. MCP는 백업을 만들 수 없으면 프로젝트 변경을 중단합니다. 백업 교체 후 마지막 저장 단계에서 실패하면 원본은 유지되지만 백업도 현재 원본과 같아질 수 있습니다.
 
 ### Keyboard shortcuts
 
