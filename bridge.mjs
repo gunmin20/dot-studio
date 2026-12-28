@@ -13,7 +13,36 @@ export function fresh(w=32,h=32){return {width:w,height:h,revision:randomUUID(),
 function int(v,min,max){if(!Number.isInteger(v)||v<min||v>max)throw Error(`Expected integer ${min}..${max}: ${v}`);return v;}
 export function validate(p){int(p.width,8,256);int(p.height,8,256);if(!Array.isArray(p.palette)||p.palette.length<1||p.palette.length>256||p.palette.some(c=>!/^#[0-9A-Fa-f]{6}$/.test(c)))throw Error('Invalid palette');if(!Array.isArray(p.layers)||p.layers.length<1||p.layers.length>16)throw Error('Expected 1..16 layers');for(const l of p.layers){if(typeof l.name!=='string'||typeof l.visible!=='boolean'||!Array.isArray(l.pixels)||l.pixels.length!==p.width*p.height||l.pixels.some(c=>c!==null&&!p.palette.some(v=>v.toUpperCase()===String(c).toUpperCase())))throw Error('Layer pixels must be null or a palette color');}return p;}
 export function read(){return validate(JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')));}
-export function transact(fn,expected){let fd;try{fd=fs.openSync(lock,'wx');}catch{throw Error('Project busy; retry shortly. If the app crashed, close it and remove project.lock.');}try{const old=fs.existsSync(file)?read():fresh();if(expected&&old.revision!==expected)throw Error('Project changed. Read current project and retry.');const next=validate(fn(structuredClone(old)));next.revision=randomUUID();fs.writeFileSync(file+'.tmp',JSON.stringify(next));fs.renameSync(file+'.tmp',file);return next;}finally{fs.closeSync(fd);fs.unlinkSync(lock);}}
+export function transact(fn, expected){
+  let fd;
+  try { fd = fs.openSync(lock,'wx'); }
+  catch { throw Error('Project busy; retry shortly. If the app crashed, close it and remove project.lock.'); }
+  try {
+    const exists = fs.existsSync(file);
+    const old = exists ? read() : fresh();
+    if(expected && old.revision !== expected) throw Error('Project changed. Read current project and retry.');
+    const next = validate(fn(structuredClone(old)));
+    next.revision = randomUUID();
+    const temp = file + '.' + next.revision + '.tmp';
+    const stagedBackup = temp + '.bak';
+    try {
+      fs.writeFileSync(temp, JSON.stringify(next), {flag:'wx'});
+      if(exists){
+        // Publish a complete recovery copy before replacing the active project.
+        fs.copyFileSync(file, stagedBackup, fs.constants.COPYFILE_EXCL);
+        fs.renameSync(stagedBackup, file + '.bak');
+      }
+      fs.renameSync(temp, file);
+      return next;
+    } finally {
+      fs.rmSync(temp, {force:true});
+      fs.rmSync(stagedBackup, {force:true});
+    }
+  } finally {
+    fs.closeSync(fd);
+    fs.unlinkSync(lock);
+  }
+}
 export function apply(p,ops){if(!Array.isArray(ops)||ops.length>20000)throw Error('Expected at most 20000 operations');for(const o of ops){const li=int(o.layer??0,0,p.layers.length-1), pixels=p.layers[li].pixels;const color=o.color===null?null:String(o.color).toUpperCase();if(color!==null&&!p.palette.some(c=>c.toUpperCase()===color))throw Error('Color must belong to project palette: '+color);const x=int(o.x,0,p.width-1),y=int(o.y,0,p.height-1);const put=(a,b)=>{pixels[b*p.width+a]=color;};if(o.type==='pixel')put(x,y);else if(o.type==='rect'){const w=int(o.width,1,p.width-x),h=int(o.height,1,p.height-y);for(let b=y;b<y+h;b++)for(let a=x;a<x+w;a++)if(o.filled!==false||a===x||b===y||a===x+w-1||b===y+h-1)put(a,b);}else if(o.type==='line'){let a=x,b=y;const tx=int(o.x2,0,p.width-1),ty=int(o.y2,0,p.height-1),dx=Math.abs(tx-a),dy=-Math.abs(ty-b),sx=a<tx?1:-1,sy=b<ty?1:-1;let e=dx+dy;for(;;){put(a,b);if(a===tx&&b===ty)break;const z=2*e;if(z>=dy){e+=dy;a+=sx;}if(z<=dx){e+=dx;b+=sy;}}}else if(o.type==='fill'){const target=pixels[y*p.width+x];if(target===color)continue;const stack=[[x,y]];while(stack.length){const [a,b]=stack.pop();if(a<0||b<0||a>=p.width||b>=p.height||pixels[b*p.width+a]!==target)continue;put(a,b);stack.push([a-1,b],[a+1,b],[a,b-1],[a,b+1]);}}else throw Error('Unknown operation '+o.type);}return p;}
 const obj=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false});
 const number={type:'integer'},string={type:'string'};
